@@ -1,0 +1,81 @@
+/// Draws the basalt golem from its carved parts and poses each blow, recovery and its fall.
+namespace game
+
+const GOLEM_SCALE: f32 = 0.85
+
+fn rock(j: Joint, mut p: kit.Picture, n: u32, color: kit.Color, glow: f32) {
+    j.wear(mut p, n, color, .Stone, 0.0, 0.7, glow)
+}
+
+fn draw_golem(mut p: kit.Picture, g: Play) {
+    let q = g.show.golem_was.mix(g.show.golem, p.between)
+    let b = g.golem
+    let t = p.time
+    let hit = (1.0 - g.show.age(g.show.struck, p.between) / 0.18).max(0.0)
+    let over = g.show.age(g.show.ended, p.between)
+    let fallen = if g.state == .Won { soft(0.0, 1.4, over) } else { 0.0 }
+
+    let body = hue(BASALT).mix(hue(FLASH), hit * 0.7)
+    let light = hue(BASALT_LIGHT).mix(hue(FLASH), hit * 0.7)
+    let dark = hue(BASALT_DARK).mix(hue(FLASH), hit * 0.7)
+    let flash = hit * 0.5
+
+    // Runes blaze while a blow is warned, and cool to blue while the golem is open.
+    let warn = if b.mood == .Windup { b.age.to_f32() / TELEGRAPH_STEPS.to_f32() } else { 0.0 }
+    let open = if b.mood == .Recover && g.state == .Playing { 1.0f32 } else { 0.0 }
+    let rune = hue(AMBER).mix(hue(EMBER), g.show.fury * 0.6).mix(hue(OPENING), open * 0.8).mix(hue(BASALT_DARK), fallen)
+    let burn = (1.1 + 0.2 * (t * 3.0).sin() + 0.8 * warn + 0.3 * g.show.fury) * (1.0 - fallen)
+
+    // Beaten, the golem sinks to its knees and bows.
+    let root = Joint { at: q.at, turn: about_y(q.yaw), size: GOLEM_SCALE }
+    let stride = q.stride.sin() * q.run
+    let crouch = q.crouch
+    let hip_y = G_HIP - 0.45 * crouch - 0.5 * fallen + 0.06 * (q.stride * 2.0).sin().abs() * q.run
+    let pelvis = root.next(kit.UP.times(hip_y), about_y(q.twist * 0.3))
+    rock(pelvis, mut p, M_G_PELVIS, dark, flash)
+
+    let lean = -0.45 * crouch + 0.15 * q.raise + 0.12 * hit - 0.35 * fallen
+    let torso = pelvis.next(kit.UP.times(0.2), about_x(lean).then(about_y(q.twist * 0.7)))
+    rock(torso, mut p, M_G_TORSO, body, flash)
+    torso.wear(mut p, M_G_RUNES, rune, .Plain, 0.0, 0.5, burn)
+    let core = torso.next(v(0.0, 1.45, -1.0), kit.Turn {})
+    p.add(kit.Thing { shape: .Own(M_G_CORE), at: core.at, turn: about_y(t * 1.5).then(core.turn), size: evenly(GOLEM_SCALE * (1.0 + 0.3 * warn + 0.2 * open)), color: rune, glow: burn + 0.3, casts: false })
+    p.lamp(core.at.plus(core.turn.apply(kit.AHEAD)), rune, 7.0, 1.0 + warn)
+
+    let head = torso.next(v(0.0, 2.15, -0.3), about_x(-lean * 0.5 - 0.2 * crouch))
+    head.size = GOLEM_SCALE * 1.25
+    rock(head, mut p, M_G_HEAD, light, flash)
+    head.wear(mut p, M_G_EYES, rune, .Plain, 0.0, 0.5, burn + 0.4)
+
+    for s in [-1.0f32, 1.0] {
+        let step = stride * s
+        let thigh = Joint { at: pelvis.at.plus(root.turn.apply(v(s * 0.65, -0.1, 0.0).times(root.size))), turn: about_x(0.35 * step + 0.6 * crouch).then(root.turn), size: root.size }
+        rock(thigh, mut p, M_G_THIGH, body, flash)
+        rock(thigh.next(v(0.0, -G_THIGH, 0.0), about_x(-0.1 - 0.9 * crouch - 0.3 * step.max(0.0))), mut p, M_G_SHIN, dark, flash)
+
+        let shoulder = torso.next(v(s * 1.75, 1.75, 0.0), about_y(if s < 0.0 { std.f32.PI } else { 0.0 }))
+        rock(shoulder, mut p, M_G_SHOULDER, light, flash)
+        // Arms lift overhead for a slam, reach forward into the ground on impact, and swing wide for a sweep.
+        let sweeping = b.attack == .Sweep && (b.mood == .Windup || b.mood == .Impact)
+        let lift = if sweeping { 1.4f32 } else { 2.7 * q.raise + 0.5 * crouch.max(0.0) - 0.25 * step }
+        let wide = if sweeping { 0.9f32 } else { 0.25 + 0.1 * q.raise }
+        let upper = torso.next(v(s * 1.85, 1.6, 0.0), about_x(lift).then(about_z(s * wide)))
+        rock(upper, mut p, M_G_UPPER, body, flash)
+        let fore = upper.next(v(0.0, -G_UPPER, 0.0), about_x(0.15 + 0.3 * q.raise))
+        rock(fore, mut p, M_G_FIST, light, flash)
+        fore.wear(mut p, M_G_FIST_RUNES, rune, .Plain, 0.0, 0.5, burn)
+        if warn > 0.0 {
+            let fist = fore.place(v(0.0, -G_FORE - 0.4, 0.0))
+            p.stream(g.seed, if s < 0.0 { "fist_l" } else { "fist_r" }, fist, kit.Burst { color: hue(DANGER), count: 16, speed: 2.5, life: 0.5, size: 0.08, falls: -1.0, bright: 3.0 })
+        }
+    }
+
+    // In the second phase shards of basalt circle the golem.
+    if g.show.fury > 0.05 && fallen < 1.0 {
+        for n in 0..6u32 {
+            let a = t * 1.2 + n.to_f32() * std.f32.TAU / 6.0
+            let at = q.at.plus(v(a.cos() * 2.3, 4.2 + 0.4 * (t * 2.0 + n.to_f32()).sin(), a.sin() * 2.3))
+            p.add(kit.Thing { shape: .Own(M_SHARD), at, turn: about_x(0.4).then(about_y(a)), size: evenly(0.6 * g.show.fury * (1.0 - fallen)), color: hue(EMBER), glow: 1.5, casts: false })
+        }
+    }
+}

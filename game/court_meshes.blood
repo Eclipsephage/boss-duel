@@ -1,0 +1,234 @@
+/// Sculpted meshes of the ruined sandstone court and the desert around it.
+namespace game
+
+const FLOOR_RADIUS: f32 = 15.6
+const COLUMN_RING: f32 = 15.0
+const COLUMN_COUNT: u32 = 14
+
+/// A round dais with a bevelled lip and a stepped plinth below.
+fn floor_mesh(sides: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let r = FLOOR_RADIUS
+    lathe(mut m, [(r + 2.2, -2.4), (r + 2.2, -1.6), (r + 1.2, -1.5), (r + 1.2, -0.8), (r + 0.3, -0.7), (r + 0.3, -0.12), (r, 0.0)], sides, false)
+    m
+}
+
+/// Rings and spokes of darker stone laid into the floor.
+fn inlay_mesh(sides: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    for (a, b) in [(2.2f32, 2.45f32), (6.0, 6.2), (10.2, 10.55), (13.4, 13.7)] { add(mut m, band(a, b, std.f32.PI, sides), v(0.0, 0.012, 0.0)) }
+    for k in 0..12u32 {
+        let turn = about_y(k.to_f32() * std.f32.TAU / 12.0)
+        let spoke = kit.Mesh.new()
+        face4(mut spoke, v(-0.08, 0.0, -2.45), v(0.08, 0.0, -2.45), v(0.14, 0.0, -6.0), v(-0.14, 0.0, -6.0), kit.UP)
+        face4(mut spoke, v(-0.5, 0.0, -7.0), v(0.0, 0.0, -7.8), v(0.5, 0.0, -7.0), v(0.0, 0.0, -6.4), kit.UP)
+        put(mut m, spoke, v(0.0, 0.014, 0.0), turn, evenly(1.0))
+    }
+    // Joints of the outer paving, staggered from ring to ring.
+    for (inner, outer, count) in [(6.2f32, 10.2f32, 24u32), (10.55, 13.4, 36)] {
+        for k in 0..count {
+            let a = (k.to_f32() + 0.5) * std.f32.TAU / count.to_f32()
+            let d = kit.way_of(a, 0.0)
+            let side = d.turned(std.f32.PI * 0.5).times(0.035)
+            let (p0, p1) = (d.times(inner).plus(kit.UP.times(0.01)), d.times(outer).plus(kit.UP.times(0.01)))
+            face4(mut m, p0.minus(side), p0.plus(side), p1.plus(side), p1.minus(side), kit.UP)
+        }
+    }
+    add(mut m, band(8.15, 8.22, std.f32.PI, sides), v(0.0, 0.01, 0.0))
+    add(mut m, band(11.95, 12.02, std.f32.PI, sides), v(0.0, 0.01, 0.0))
+    m
+}
+
+/// A low broken parapet of separate blocks around the court.
+fn rim_mesh(_sides: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let count = 48u32
+    for k in 0..count {
+        let f = k.to_f32()
+        if wobble(f, 3.0) > 0.72 { continue }
+        let a = f * std.f32.TAU / count.to_f32()
+        let high = 0.28 + 0.12 * wobble(f, 7.0)
+        let block = carved(v(0.95, high, 0.32), 0.08)
+        put(mut m, block, kit.way_of(a, 0.0).times(FLOOR_RADIUS - 0.35).plus(kit.UP.times(high)), about_y(a + 0.04 * wobble(f, 1.0)), evenly(1.0))
+    }
+    m
+}
+
+/// A fluted column on a moulded base. A broken one ends in a jagged crown; a whole one carries a capital.
+fn column_mesh(tall: f32, broken: bool) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    add(mut m, carved(v(0.85, 0.2, 0.85), 0.06), v(0.0, 0.2, 0.0))
+    lathe(mut m, [(0.78, 0.4), (0.8, 0.5), (0.66, 0.62), (0.7, 0.7), (0.6, 0.8)], 20, true)
+    fluted(mut m, 0.8, tall, 0.56, 0.48, broken)
+    if !broken {
+        lathe(mut m, [(0.5, tall), (0.56, tall + 0.12), (0.52, tall + 0.2), (0.82, tall + 0.55)], 20, true)
+        add(mut m, carved(v(0.9, 0.16, 0.9), 0.05), v(0.0, tall + 0.7, 0.0))
+    }
+    m
+}
+
+/// The grooved shaft of a column, with a slight swell in its middle.
+fn fluted(mut m: kit.Mesh, from: f32, to: f32, r0: f32, r1: f32, broken: bool) {
+    let flutes = 16u32
+    let sides = flutes * 3
+    let rows = 6u32
+    let points: Vec<kit.Vec3> = []
+    for r in 0..=rows {
+        let t = r.to_f32() / rows.to_f32()
+        let radius = between(r0, r1, t) + 0.03 * (t * std.f32.PI).sin()
+        for k in 0..sides {
+            let a = k.to_f32() * std.f32.TAU / sides.to_f32()
+            let groove = if k % 3 == 1 { 0.9f32 } else { 1.0 }
+            let jag = if broken && r == rows { 0.45 * a.cos() + 0.18 * wobble(k.to_f32(), 9.0) } else { 0.0 }
+            points.push(v(a.cos() * radius * groove, between(from, to, t) + jag, a.sin() * radius * groove))
+        }
+    }
+    let w = sides.to_u64()
+    for r in 0..rows.to_u64() {
+        for k in 0..w {
+            let (a, b) = (r * w + k, r * w + (k + 1) % w)
+            face4(mut m, points[a], points[b], points[b + w], points[a + w], points[a].level())
+        }
+    }
+    let crown = v(0.0, to - if broken { 0.1f32 } else { 0.0 }, 0.0)
+    for k in 0..w { face(mut m, crown, points[rows.to_u64() * w + k], points[rows.to_u64() * w + (k + 1) % w], kit.UP) }
+}
+
+/// A fallen length of column lying on its side.
+fn drum_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let shaft = kit.Mesh.new()
+    fluted(mut shaft, -0.7, 0.7, 0.52, 0.5, true)
+    lathe(mut shaft, [(0.5, -0.72), (0.5, -0.7)], 16, false)
+    put(mut m, shaft, v(0.0, 0.48, 0.0), about_z(std.f32.PI * 0.5), evenly(1.0))
+    m
+}
+
+fn rubble_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    add(mut m, stone(v(0.45, 0.28, 0.35), 1.0, 7), v(0.0, 0.18, 0.0))
+    put(mut m, stone(v(0.25, 0.18, 0.22), 2.0, 6), v(0.55, 0.1, 0.2), about_y(0.7), evenly(1.0))
+    put(mut m, stone(v(0.18, 0.12, 0.16), 3.0, 6), v(-0.4, 0.07, 0.35), about_y(1.9), evenly(1.0))
+    m
+}
+
+/// Rolling desert that falls away from the dais.
+fn dunes_mesh(sides: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let rows = 14u32
+    let points: Vec<kit.Vec3> = []
+    for r in 0..=rows {
+        let t = r.to_f32() / rows.to_f32()
+        let far = 14.0 + 260.0 * t * t
+        for k in 0..sides {
+            let a = k.to_f32() * std.f32.TAU / sides.to_f32()
+            let (x, z) = (a.cos() * far, a.sin() * far)
+            let swell = ((x * 0.05).sin() + (z * 0.07 + x * 0.02).cos()) * 2.2 * soft(0.0, 0.3, t)
+            points.push(v(x, -2.2 + swell, z))
+        }
+    }
+    let w = sides.to_u64()
+    for r in 0..rows.to_u64() {
+        for k in 0..w {
+            let (a, b) = (r * w + k, r * w + (k + 1) % w)
+            face4(mut m, points[a], points[b], points[b + w], points[a + w], kit.UP)
+        }
+    }
+    m
+}
+
+/// A layered mesa on the horizon.
+fn mesa_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    // Several eroded buttes of different heights make one ragged skyline.
+    for (x, z, h, w) in [(0.0f32, 0.0f32, 1.0f32, 0.7f32), (0.6, 0.2, 0.65, 0.5), (-0.55, -0.1, 0.5, 0.55), (0.15, -0.3, 1.2, 0.3)] {
+        let rings: Vec<Ring> = []
+        for (y, r) in [(0.0f32, 1.3f32), (0.25, 1.0), (0.3, 0.85), (0.6, 0.78), (0.65, 0.66), (0.92, 0.6), (1.0, 0.5)] {
+            rings.push(Ring { at: v(x + 0.03 * wobble(y, x), y * h, z), wide: r * w, deep: r * w * 0.75, square: 2.4 })
+        }
+        loft(mut m, rings, 11, false)
+    }
+    m
+}
+
+fn brazier_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    lathe(mut m, [(0.45, 0.0), (0.45, 0.15), (0.22, 0.3), (0.16, 1.0), (0.3, 1.15), (0.62, 1.35), (0.66, 1.55), (0.55, 1.55)], 14, false)
+    for k in 0..4u32 {
+        let out = kit.way_of(k.to_f32() * std.f32.PI * 0.5, 0.0)
+        spike(mut m, out.times(0.6).plus(kit.UP.times(1.5)), out.times(0.78).plus(kit.UP.times(1.8)), 0.07)
+    }
+    m
+}
+
+fn coals_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    for k in 0..7u32 {
+        let a = k.to_f32() * 2.4
+        add(mut m, stone(v(0.16, 0.1, 0.14), k.to_f32(), 6), v(a.cos() * 0.28, 1.58, a.sin() * 0.28))
+    }
+    m
+}
+
+/// A half-fallen archway of wedge stones between two piers.
+fn arch_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    for s in [-1.0f32, 1.0] {
+        // A footing that reaches down into the dunes.
+        add(mut m, carved(v(0.95, 2.0, 0.95), 0.1), v(s * 3.0, -1.8, 0.0))
+        for n in 0..6u32 {
+            put(mut m, carved(v(0.7, 0.45, 0.7), 0.08), v(s * 3.0, 0.45 + n.to_f32() * 0.9, 0.0), about_y(0.05 * wobble(n.to_f32(), s)), evenly(1.0))
+        }
+    }
+    for n in 0..8u32 {
+        let a = n.to_f32() / 10.0 * std.f32.PI
+        put(mut m, carved(v(0.48, 0.5, 0.65), 0.08), v(-a.cos() * 3.0, 5.4 + a.sin() * 3.0, 0.0), about_z(-a + std.f32.PI * 0.5), evenly(1.0))
+    }
+    m
+}
+
+/// Concentric bands and spokes that mark an area without hiding the floor.
+fn hatch_mesh(half: f32, steps: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    for n in 1..6u32 {
+        let r = n.to_f32() / 6.0
+        add(mut m, band(r - 0.02, r + 0.02, half, steps), kit.Vec3 {})
+    }
+    let spokes = 12u32
+    for n in 0..spokes {
+        let d = kit.way_of(-half + 2.0 * half * (n.to_f32() + 0.5) / spokes.to_f32(), 0.0)
+        let side = d.turned(std.f32.PI * 0.5).times(0.012)
+        face4(mut m, side.times(-1.0), side, d.plus(side), d.minus(side), kit.UP)
+    }
+    m
+}
+
+fn fan_edge_mesh() -> kit.Mesh {
+    let m = band(0.96, 1.0, SWEEP_HALF, 40)
+    for s in [-1.0f32, 1.0] {
+        let d = kit.way_of(s * SWEEP_HALF, 0.0)
+        let side = d.turned(std.f32.PI * 0.5).times(0.02)
+        face4(mut m, side.times(-1.0), side, d.plus(side), d.minus(side), kit.UP)
+    }
+    m
+}
+
+fn shard_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(-0.5, 0.02, 0.02), ring(-0.1, 0.22, 0.16), ring(0.2, 0.18, 0.14), ring(0.5, 0.02, 0.02)], 5, false)
+    m
+}
+
+/// A crescent of light that follows the blade.
+fn slash_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let steps = 24u32
+    for k in 0..steps {
+        let (t0, t1) = (k.to_f32() / steps.to_f32(), (k + 1).to_f32() / steps.to_f32())
+        let (a, b) = (kit.way_of(-1.3 + 2.6 * t0, 0.0), kit.way_of(-1.3 + 2.6 * t1, 0.0))
+        let (w0, w1) = (0.45 * (t0 * std.f32.PI).sin(), 0.45 * (t1 * std.f32.PI).sin())
+        face4(mut m, a.times(1.0 - w0), b.times(1.0 - w1), b, a, kit.UP)
+        face4(mut m, a.times(1.0 - w0), b.times(1.0 - w1), b, a, kit.UP.times(-1.0))
+    }
+    m
+}

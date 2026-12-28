@@ -1,0 +1,18 @@
+# Lose, then R begins a fresh duel; R also resets one in progress.
+seed 7
+tap begin
+until state = lost within 60s
+wait 2s
+tap restart
+expect state = playing
+expect pips = 4
+expect golem_health = 20
+expect phase = 1
+expect knight.z = 6.5
+hold ahead 30 look 45 0
+expect eye_yaw < -0.5
+tap restart
+expect state = playing
+expect eye_yaw = 0
+expect knight.z = 6.5
+expect ticks <= 1

@@ -1,0 +1,116 @@
+/// Carved basalt parts of the golem and the amber runes cut into them. Each part's origin is its joint.
+namespace game
+
+const G_HIP: f32 = 2.0
+const G_THIGH: f32 = 1.0
+const G_SHIN: f32 = 1.0
+const G_UPPER: f32 = 1.25
+const G_FORE: f32 = 1.3
+
+/// A massive chest that tapers to the waist, with a ridge of plates down the back.
+fn golem_torso() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [slab(0.0, 0.75, 0.55), slab(0.5, 0.95, 0.65), slab_at(0.0, 1.2, -0.05, 1.45, 0.85), slab_at(0.0, 1.8, 0.0, 1.55, 0.85), slab(2.15, 1.1, 0.65), slab(2.3, 0.5, 0.4)], 10, false)
+    for s in [-1.0f32, 1.0] {
+        put(mut m, carved(v(0.55, 0.38, 0.18), 0.1), v(s * 0.62, 1.45, -0.85), about_y(-s * 0.18), evenly(1.0))
+        put(mut m, carved(v(0.4, 0.22, 0.14), 0.08), v(s * 0.42, 0.75, -0.72), about_y(-s * 0.1), evenly(1.0))
+    }
+    // Overlapping plates around the flanks break up the block.
+    for s in [-1.0f32, 1.0] {
+        for n in 0..3u32 {
+            let f = n.to_f32()
+            put(mut m, stone(v(0.3, 0.32, 0.6), 30.0 + f + s, 7), v(s * (1.0 + 0.2 * f), 0.6 + 0.45 * f, 0.05), about_z(s * 0.3), evenly(1.0))
+        }
+    }
+    for n in 0..4u32 {
+        let f = n.to_f32()
+        put(mut m, stone(v(0.35, 0.3, 0.3), f + 11.0, 6), v(0.0, 0.5 + f * 0.5, 0.8 + 0.1 * f), about_x(0.4), evenly(1.0))
+    }
+    m
+}
+
+fn golem_pelvis() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [slab(-0.45, 0.6, 0.45), slab(0.0, 0.9, 0.6), slab(0.3, 0.8, 0.55)], 8, false)
+    put(mut m, carved(v(0.35, 0.5, 0.1), 0.06), v(0.0, -0.4, -0.62), about_x(0.12), evenly(1.0))
+    m
+}
+
+/// A heavy-browed head with a crown of broken spires.
+fn golem_head() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [slab(0.0, 0.35, 0.35), slab_at(0.0, 0.2, -0.08, 0.48, 0.48), slab(0.65, 0.5, 0.48), slab(0.9, 0.35, 0.35)], 8, false)
+    add(mut m, carved(v(0.55, 0.1, 0.2), 0.05), v(0.0, 0.62, -0.45))
+    add(mut m, carved(v(0.4, 0.12, 0.3), 0.06), v(0.0, 0.12, -0.3))
+    for (x, h) in [(-0.3f32, 0.5f32), (0.0, 0.8), (0.3, 0.4)] { spike(mut m, v(x, 0.8, 0.05), v(x * 1.5, 0.8 + h, 0.15), 0.14) }
+    m
+}
+
+fn golem_eyes() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    for s in [-1.0f32, 1.0] { put(mut m, carved(v(0.12, 0.04, 0.04), 0.02), v(s * 0.2, 0.46, -0.5), about_z(s * 0.25), evenly(1.0)) }
+    m
+}
+
+fn golem_shoulder() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    add(mut m, stone(v(0.8, 0.6, 0.75), 21.0, 8), v(0.0, 0.15, 0.0))
+    put(mut m, carved(v(0.7, 0.14, 0.7), 0.08), v(0.0, 0.55, 0.0), about_z(-0.2), evenly(1.0))
+    spike(mut m, v(0.1, 0.6, 0.1), v(0.3, 1.3, 0.25), 0.2)
+    m
+}
+
+fn golem_upper() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [slab(-G_UPPER, 0.36, 0.36), slab(-0.6, 0.45, 0.42), slab(0.0, 0.5, 0.48)], 7, false)
+    add(mut m, stone(v(0.42, 0.35, 0.42), 5.0, 7), v(0.0, -G_UPPER, 0.0))
+    m
+}
+
+/// A forearm that swells into a great blocky fist.
+fn golem_fist() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [slab(-G_FORE, 0.45, 0.45), slab(-0.7, 0.5, 0.48), slab(0.0, 0.36, 0.36)], 8, false)
+    add(mut m, carved(v(0.5, 0.38, 0.48), 0.16), v(0.0, -G_FORE - 0.3, 0.0))
+    for n in 0..3u32 { add(mut m, carved(v(0.14, 0.12, 0.13), 0.05), v(-0.3 + n.to_f32() * 0.3, -G_FORE - 0.65, -0.25)) }
+    m
+}
+
+fn golem_fist_runes() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [slab(-0.95, 0.5, 0.49), slab(-0.88, 0.51, 0.5)], 8, false)
+    loft(mut m, [slab(-0.45, 0.47, 0.46), slab(-0.4, 0.46, 0.45)], 8, false)
+    m
+}
+
+fn golem_thigh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [slab(-G_THIGH, 0.42, 0.42), slab(-0.4, 0.52, 0.5), slab(0.1, 0.55, 0.52)], 8, false)
+    m
+}
+
+fn golem_shin() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [slab(-G_SHIN + 0.2, 0.5, 0.5), slab(-0.4, 0.45, 0.45), slab(0.05, 0.42, 0.42)], 8, false)
+    add(mut m, carved(v(0.6, 0.18, 0.75), 0.12), v(0.0, -G_SHIN + 0.18, -0.15))
+    add(mut m, stone(v(0.35, 0.3, 0.25), 8.0, 6), v(0.0, 0.0, -0.4))
+    m
+}
+
+/// Glyph strokes cut across the chest and back.
+fn golem_runes() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    for s in [-1.0f32, 1.0] {
+        rod(mut m, v(s * 0.3, 1.75, -1.06), v(s * 0.9, 1.2, -0.98), 0.045, 0.045, 4, false)
+        rod(mut m, v(s * 0.9, 1.2, -0.98), v(s * 0.45, 1.15, -1.05), 0.045, 0.045, 4, false)
+        rod(mut m, v(s * 0.15, 0.95, -0.88), v(s * 0.6, 0.55, -0.84), 0.04, 0.04, 4, false)
+        rod(mut m, v(s * 0.5, 1.9, 0.9), v(s * 0.9, 0.9, 0.8), 0.05, 0.05, 4, false)
+    }
+    m
+}
+
+fn golem_core() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    put(mut m, shard_mesh(), v(0.0, 0.0, 0.0), kit.Turn {}, v(1.3, 0.7, 1.0))
+    m
+}

@@ -1,0 +1,202 @@
+/// What only the picture needs: when things happened, smoothed poses of both fighters, and the camera.
+/// The rules never read it.
+namespace game
+
+const EYE_LOWEST: f32 = -1.05
+const EYE_HIGHEST: f32 = -0.08
+const EYE_AWAY: f32 = 10.5
+const EYE_ABOVE: f32 = 2.2
+const EYE_LENS: f32 = 55.0
+const PANEL_LENS: f32 = 50.0
+const PANEL_ASIDE: f32 = 0.5
+const TRAIL_LENGTH: u64 = 12
+/// The clock begins late, so that an event stamped 0 lies long ago.
+const CLOCK_START: u32 = 2000
+
+fn between(a: f32, b: f32, k: f32) -> f32 { a + (b - a) * k }
+/// Softly from 0 to 1 while `x` goes from `a` to `b`.
+fn soft(a: f32, b: f32, x: f32) -> f32 { let t = ((x - a) / (b - a)).clamp(0.0, 1.0) ; t * t * (3.0 - 2.0 * t) }
+
+@derive(Copy, Eq, Show)
+struct Body {
+    at: kit.Vec3
+    yaw: f32 = 0.0
+    stride: f32 = 0.0
+    run: f32 = 0.0
+    /// The golem's raised arms, its crouch, and the twist of a sweep.
+    raise: f32 = 0.0
+    crouch: f32 = 0.0
+    twist: f32 = 0.0
+}
+fn Body.mix(a: Body, b: Body, k: f32) -> Body {
+    Body { at: a.at.mix(b.at, k), yaw: a.yaw + kit.turn_between(a.yaw, b.yaw) * k, stride: between(a.stride, b.stride, k), run: between(a.run, b.run, k),
+        raise: between(a.raise, b.raise, k), crouch: between(a.crouch, b.crouch, k), twist: between(a.twist, b.twist, k) }
+}
+fn Body.follow(mut b: Body, at: kit.Vec3, yaw: f32, pace: f32, full: f32) {
+    let gone = at.minus(b.at).level().length()
+    b.at = at
+    b.yaw = yaw
+    b.stride += gone * pace
+    b.run += ((gone / kit.STEP / full).min(1.0) - b.run) * 0.2
+}
+
+struct Stage {
+    clock: u32 = CLOCK_START
+    began: u32 = 0
+    ended: u32 = 0
+    rolled: u32 = 0
+    swung: u32 = 0
+    struck: u32 = 0
+    struck_at: kit.Vec3 = kit.Vec3 {}
+    clanked: u32 = 0
+    clank_at: kit.Vec3 = kit.Vec3 {}
+    hurt: u32 = 0
+    hurt_at: kit.Vec3 = kit.Vec3 {}
+    dodged: u32 = 0
+    warned: u32 = 0
+    slammed: u32 = 0
+    slam_at: kit.Vec3 = kit.Vec3 {}
+    slam_radius: f32 = 1.0
+    slam_kind: Attack = .Slam
+    slam_aim: f32 = 0.0
+    raged: u32 = 0
+    /// 0 in the first phase, 1 in the second, gliding between.
+    fury: f32 = 0.0
+    /// The health bar's pale trail, which follows the real one slowly.
+    trail_health: f32 = 1.0
+    knight_was: Body
+    knight: Body
+    golem_was: Body
+    golem: Body
+    /// Where the knight has just been, newest first.
+    wake: Vec<kit.Vec3> = []
+    focus: kit.Vec3
+    /// 1 while the panel camera holds the scene on the right.
+    aside: f32 = 1.0
+    seen_before: kit.Camera
+    seen: kit.Camera
+}
+
+fn Stage.new() -> Stage {
+    let knight = Body { at: KNIGHT_START }
+    let golem = Body { at: GOLEM_START, yaw: std.f32.PI }
+    let eye = panel_camera(KNIGHT_START, GOLEM_START, 0.0)
+    Stage { knight_was: knight, knight, golem_was: golem, golem, focus: KNIGHT_START, seen_before: eye, seen: eye }
+}
+
+fn Stage.since(s: Stage, when: u32) -> u32 { s.clock - when }
+/// Whether it happened in the step that was just taken.
+fn Stage.just(s: Stage, when: u32) -> bool { s.clock - when == 1 }
+fn Stage.age(s: Stage, when: u32, k: f32) -> f32 { ((s.clock - when).to_f32() - 1.0 + k).max(0.0) * kit.STEP }
+
+fn Stage.take_over(mut s: Stage, old: Stage) {
+    s.clock = old.clock
+    s.began = old.clock
+    s.seen = old.seen
+    s.seen_before = old.seen
+    s.aside = old.aside
+}
+
+/// A low three-quarter view of both fighters, set on the right half beside the words.
+fn panel_camera(knight: kit.Vec3, golem: kit.Vec3, t: f32) -> kit.Camera {
+    // Look along the line between them, a little to one side, so both fit in the right half.
+    let along = golem.minus(knight).level().unit_or(kit.AHEAD)
+    let span = knight.far_from(golem).max(4.0)
+    // Up close, step round to the side so neither fighter hides the other.
+    let close = 1.0 - soft(4.0, 9.0, span)
+    let middle = knight.mix(golem, between(0.6, 0.5, close))
+    let side = along.turned(between(0.45, 1.0, close) + 0.1 * (t * 0.21).sin())
+    let back = side.times(span * 0.6 + 7.5 + 2.5 * close)
+    // Near the rim, view from the side that faces into the court, so no column stands in the way
+    // and neither fighter hides the other.
+    let outward = middle.level().unit_or(kit.AHEAD)
+    let across = along.turned(std.f32.PI * 0.5)
+    let flank = if across.dot(outward) > 0.0 { across } else { across.times(-1.0) }
+    let edge = soft(3.0, 8.0, middle.length())
+    let inward = flank.mix(outward, 0.4).unit_or(outward)
+    let (y0, y1) = (kit.yaw_of(back), kit.yaw_of(inward))
+    let view = kit.way_of(y0 + kit.turn_between(y0, y1) * edge, 0.0).times(back.length())
+    let from = middle.minus(view).plus(kit.UP.times(2.4 + close))
+    kit.camera_beside(from, middle.plus(kit.UP.times(2.0)), PANEL_LENS, PANEL_ASIDE)
+}
+
+fn look(mut g: Play) {
+    g.show.clock += 1
+    g.show.knight_was = g.show.knight
+    g.show.golem_was = g.show.golem
+    // After a win the knight steps back from the fallen golem and turns to face the viewer.
+    if g.state == .Won {
+        let away = g.knight.at.minus(g.golem.at).level().unit_or(kit.AHEAD)
+        let spot = inside_court(g.golem.at.plus(away.times(4.5)), COURT_RADIUS)
+        let at = g.show.knight.at.towards(spot, 3.0 * kit.STEP)
+        let facing = kit.turn_towards(g.show.knight.yaw, kit.yaw_of(g.show.seen.at.minus(at)), 0.08)
+        g.show.knight.follow(at, facing, 2.6, RUN_SPEED)
+    } else { g.show.knight.follow(g.knight.at, g.knight.yaw, 2.6, RUN_SPEED) }
+    let glare = if g.state == .Lost { kit.turn_towards(g.show.golem.yaw, kit.yaw_of(g.show.seen.at.minus(g.golem.at)) + 0.5, 0.05) } else { g.golem.yaw }
+    g.show.golem.follow(g.golem.at, glare, 1.3, STALK_SPEED_ONE)
+    pose_golem(mut g)
+
+    let fury = if g.golem.phase == 2 { 1.0f32 } else { 0.0 }
+    g.show.fury += (fury - g.show.fury) * 0.03
+    let health = g.golem.health.to_f32() / GOLEM_HEALTH.to_f32()
+    if g.show.since(g.show.struck) > 24 { g.show.trail_health += (health - g.show.trail_health) * 0.12 }
+
+    if g.knight.act == .Rolling {
+        let wake: Vec<kit.Vec3> = [g.knight.at.plus(kit.UP.times(0.8))]
+        for p in g.show.wake { if wake.len() < TRAIL_LENGTH { wake.push(p) } }
+        g.show.wake = wake
+    } else if !g.show.wake.is_empty() { let _ = g.show.wake.pop() ?? kit.Vec3 {} }
+
+    move_camera(mut g)
+}
+
+fn pose_golem(mut g: Play) {
+    let b = g.golem
+    let t = b.age.to_f32()
+    let (raise, crouch, twist) = if g.state == .Won { (0.0f32, 1.0f32, 0.0f32) } else if g.state == .Lost && g.show.since(g.show.ended) > 30 { (0.0f32, 0.0f32, 0.0f32) } else {
+        match b.mood {
+            .Stalk => (0.0f32, 0.0f32, 0.0f32)
+            .Windup => {
+                let k = soft(0.0, 30.0, t)
+                if b.attack == .Sweep { (0.45 * k, 0.15 * k, -1.1 * k) } else { (k, -0.1 * k, 0.0f32) }
+            }
+            .Impact => if b.attack == .Sweep { (0.3f32, 0.35f32, 1.2f32) } else { (0.0f32, 1.0f32, 0.0f32) }
+            .Recover => (0.0f32, 0.8 * soft(b.recover_steps().to_f32(), b.recover_steps().to_f32() - 25.0, t), 0.0f32)
+            .Rage => (0.8f32, -0.15f32, 0.0f32)
+        }
+    }
+    let quick = if b.mood == .Impact { 0.45f32 } else { 0.16 }
+    g.show.golem.raise += (raise - g.show.golem.raise) * quick
+    g.show.golem.crouch += (crouch - g.show.golem.crouch) * quick
+    g.show.golem.twist += (twist - g.show.golem.twist) * quick
+}
+
+fn move_camera(mut g: Play) {
+    let t = g.show.clock.to_f32() * kit.STEP
+    // Lean the focus a little toward the golem, so both stay in view.
+    let lean = g.golem.at.minus(g.knight.at).level().at_most(8.0).times(0.3)
+    g.show.focus = g.show.focus.mix(g.knight.at.plus(lean), 0.14)
+    let aim = g.show.focus.plus(kit.UP.times(EYE_ABOVE))
+    let way = kit.way_of(g.eye_yaw, g.eye_tilt)
+    let from = aim.minus(way.times(EYE_AWAY))
+    from.y = from.y.max(0.6)
+    let orbit = kit.camera(from, aim, EYE_LENS)
+
+    let panel = g.state == .Menu || ((g.state == .Won || g.state == .Lost) && g.show.since(g.show.ended) > 20)
+    g.show.aside += ((if panel { 1.0f32 } else { 0.0 }) - g.show.aside) * 0.07
+    let beside = panel_camera(g.show.knight.at, g.golem.at, t)
+    let eye = orbit.mix(beside, soft(0.0, 1.0, g.show.aside))
+
+    let shake = shake_of(g.show)
+    let off = kit.vec3((t * 71.0).sin(), (t * 93.0).cos(), 0.0).times(shake)
+    g.show.seen_before = g.show.seen
+    g.show.seen = kit.Camera { at: eye.at.plus(off), ..eye }
+}
+
+fn shake_of(s: Stage) -> f32 {
+    let slam = (1.0 - s.since(s.slammed).to_f32() / 22.0).max(0.0) * 0.22
+    let hurt = (1.0 - s.since(s.hurt).to_f32() / 24.0).max(0.0) * 0.3
+    let hit = (1.0 - s.since(s.struck).to_f32() / 10.0).max(0.0) * 0.08
+    let rage = (1.0 - s.since(s.raged).to_f32() / 60.0).max(0.0) * 0.18
+    slam.max(hurt).max(hit).max(rage)
+}

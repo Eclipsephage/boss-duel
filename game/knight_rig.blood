@@ -1,0 +1,120 @@
+/// Draws the knight from its sculpted parts and poses it for running, rolling and striking.
+namespace game
+
+/// A joint: where it is and how it is turned.
+@derive(Copy)
+struct Joint { at: kit.Vec3, turn: kit.Turn, size: f32 = 1.0 }
+
+fn Joint.next(j: Joint, off: kit.Vec3, turn: kit.Turn) -> Joint { Joint { at: j.place(off), turn: turn.then(j.turn), size: j.size } }
+fn Joint.place(j: Joint, off: kit.Vec3) -> kit.Vec3 { j.at.plus(j.turn.apply(off.times(j.size))) }
+fn Joint.wear(j: Joint, mut p: kit.Picture, n: u32, color: kit.Color, stuff: kit.Stuff, metal: f32, rough: f32, glow: f32) {
+    p.add(kit.Thing { shape: .Own(n), at: j.at, turn: j.turn, size: evenly(j.size), color, stuff, metal, rough, glow })
+}
+
+const KNIGHT_SCALE: f32 = 1.15
+
+/// How far through a swing the blade is: -1 drawn back, 1 followed through.
+fn swing_of(age: f32) -> f32 {
+    let land = STRIKE_LANDS.to_f32()
+    if age < land - 2.0 { -soft(0.0, land - 2.0, age) } else { between(-1.0, 1.0, soft(land - 2.0, land + 3.0, age)) }
+}
+
+fn draw_knight(mut p: kit.Picture, g: Play) {
+    let q = g.show.knight_was.mix(g.show.knight, p.between)
+    let k = g.knight
+    let t = p.time
+    let age = k.age.to_f32() + p.between - 1.0
+    let rolling = k.act == .Rolling && g.state == .Playing
+    let striking = k.act == .Striking && g.state == .Playing
+    let hurt_age = g.show.age(g.show.hurt, p.between)
+    let flash = (1.0 - hurt_age / 0.25).max(0.0)
+    let over = g.show.age(g.show.ended, p.between)
+
+    let plate = hue(COBALT).mix(hue(BLOOD_RED), flash)
+    let steel = hue(STEEL).mix(hue(BLOOD_RED), flash)
+    let cloth = hue(COBALT_DEEP)
+    let cape = hue(COBALT).mix(hue(COBALT_DEEP), 0.25)
+    let brass = hue(BRASS)
+    let glow = flash * 0.8
+
+    let roll = if rolling { (age / ROLL_STEPS.to_f32()).clamp(0.0, 1.0) } else { 0.0 }
+    let tuck = if rolling { (roll * std.f32.PI).sin() } else { 0.0 }
+    let root = Joint { at: q.at, turn: about_y(q.yaw), size: KNIGHT_SCALE }
+    if rolling {
+        // Turn about the middle of the body.
+        let pivot = kit.UP.times(0.7)
+        let spin = about_x(-roll * std.f32.TAU).then(root.turn)
+        root.at = q.at.plus(pivot).minus(spin.apply(pivot)).plus(kit.UP.times(0.15 * tuck))
+        root.turn = spin
+    }
+    if g.state == .Lost {
+        let fall = soft(0.0, 0.6, over)
+        root.turn = about_x(1.45 * fall).then(root.turn)
+        root.at = root.at.plus(kit.UP.times(0.2 * fall))
+    }
+
+    let run = q.run * (1.0 - tuck)
+    let stride = q.stride.sin() * run
+    let swing = if striking { swing_of(age) } else { 0.0 }
+    let side = if k.swings % 2 == 0 { 1.0f32 } else { -1.0 }
+    let lean = -0.18 * run - 0.5 * tuck + 0.3 * flash - if striking { 0.15f32 } else { 0.0 }
+    let bob = (q.stride * 2.0).sin().abs() * 0.05 * run + 0.01 * (t * 2.0).sin()
+    let hips = root.next(kit.UP.times(K_HIP - 0.3 * tuck + bob), about_x(lean).then(about_y(swing * side * 0.6)))
+    hips.wear(mut p, M_CHEST, plate, .Metal, 0.55, 0.35, glow)
+    hips.wear(mut p, M_TRIM, brass, .Metal, 0.9, 0.3, 0.0)
+    hips.wear(mut p, M_SKIRT, cloth, .Cloth, 0.0, 0.9, 0.0)
+
+    let head = hips.next(kit.UP.times(0.58), about_x(-lean * 0.6))
+    head.wear(mut p, M_HELM, steel, .Metal, 0.8, 0.3, glow)
+    head.wear(mut p, M_PLUME, hue(COBALT), .Cloth, 0.0, 0.8, 0.0)
+
+    // The cloak streams behind as the knight runs.
+    hips.next(kit.UP.times(0.55), kit.Turn {}).wear(mut p, M_MANTLE, cape, .Cloth, 0.0, 0.95, 0.0)
+    let lift = 0.08 + 0.6 * run + 0.04 * (t * 3.0).sin()
+    let cloak = hips.next(v(0.0, 0.52, 0.17), about_x(-lift).then(about_y(0.06 * (t * 2.3).sin())))
+    cloak.wear(mut p, M_CLOAK, cape, .Cloth, 0.0, 0.95, 0.0)
+
+    for s in [-1.0f32, 1.0] {
+        let step = stride * s
+        let thigh_a = 0.6 * step + 1.2 * tuck + 0.1 * s * (1.0 - run)
+        let knee = 0.15 + 0.7 * (q.stride + s * 1.6).cos().max(0.0) * run + 1.6 * tuck
+        let thigh = Joint { at: hips.at.plus(root.turn.apply(v(s * 0.11, 0.0, 0.0).times(root.size))), turn: about_x(thigh_a).then(root.turn), size: root.size }
+        thigh.wear(mut p, M_THIGH, plate, .Metal, 0.5, 0.4, glow)
+        thigh.next(v(0.0, -K_THIGH, 0.0), about_x(-knee)).wear(mut p, M_GREAVE, steel, .Metal, 0.75, 0.35, glow)
+
+        let shoulder = hips.next(v(s * 0.27, 0.48, 0.0), about_z(s * 0.15))
+        shoulder.wear(mut p, M_PAULDRON, plate, .Metal, 0.6, 0.35, glow)
+        if s > 0.0 {
+            let cheer = if g.state == .Won { soft(0.3, 0.9, over) } else { 0.0 }
+            let raise = if striking { 1.3f32 } else { between(0.3 - 0.4 * stride, 2.9, cheer) }
+            let across = if striking { swing * side * 1.2 } else { 0.0 }
+            let arm = shoulder.next(kit.Vec3 {}, about_x(raise).then(about_y(across)).then(about_z(-0.4 * cheer)))
+            arm.wear(mut p, M_ARM, plate, .Metal, 0.5, 0.4, glow)
+            let fore = arm.next(v(0.0, -K_UPPER, 0.0), about_x(if striking { 0.2f32 } else { between(0.8, 0.1, cheer) }))
+            fore.wear(mut p, M_GAUNTLET, steel, .Metal, 0.75, 0.35, glow)
+            let grip = if g.state == .Lost { -1.5f32 } else if striking { -1.4 } else { between(-0.85, -1.5, cheer) }
+            let hand = fore.next(v(0.0, -K_FORE - 0.05, 0.0), about_x(grip))
+            hand.wear(mut p, M_HILT, brass, .Metal, 0.9, 0.3, 0.0)
+            hand.wear(mut p, M_BLADE, hue(STEEL), .Plain, 1.0, 0.12, if striking { 0.6f32 } else { 0.15 })
+        } else {
+            let arm = shoulder.next(kit.Vec3 {}, about_x(0.4 + 0.4 * stride))
+            arm.wear(mut p, M_ARM, plate, .Metal, 0.5, 0.4, glow)
+            let fore = arm.next(v(0.0, -K_UPPER, 0.0), about_x(1.0))
+            fore.wear(mut p, M_GAUNTLET, steel, .Metal, 0.75, 0.35, glow)
+            fore.next(v(-0.08, -0.15, 0.0), about_x(-1.4)).wear(mut p, M_SHIELD, plate, .Metal, 0.5, 0.4, glow)
+        }
+    }
+
+    if striking && age > STRIKE_LANDS.to_f32() - 2.0 && age < STRIKE_LANDS.to_f32() + 8.0 {
+        let fade = 1.0 - soft(STRIKE_LANDS.to_f32() + 2.0, STRIKE_LANDS.to_f32() + 8.0, age)
+        let turn = about_z(side * 0.35).then(about_y(q.yaw + swing * side * 0.5))
+        p.add(kit.Thing { shape: .Own(M_SLASH), at: q.at.plus(kit.UP.times(1.2)), turn, size: evenly(1.7), color: hue(BLADE_GLOW), glow: 1.8 * fade, casts: false })
+        let arc: Vec<kit.Vec3> = []
+        for n in 0..10u32 {
+            let a = q.yaw + (swing - n.to_f32() * 0.12) * side * 1.3
+            arc.push(q.at.plus(kit.way_of(a, 0.0).times(1.6)).plus(kit.UP.times(1.25)))
+        }
+        p.trail(arc, 0.12, hue(BLADE_GLOW), 2.0 * fade)
+    }
+    if !g.show.wake.is_empty() { p.trail(g.show.wake, 0.35, hue(BLADE_GLOW), 1.4) }
+}

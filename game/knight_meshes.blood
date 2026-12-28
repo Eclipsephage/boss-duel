@@ -1,0 +1,145 @@
+/// Sculpted armour, cloak and sword of the cobalt knight. Each part's origin is its joint.
+namespace game
+
+const K_HIP: f32 = 0.95
+const K_THIGH: f32 = 0.45
+const K_SHIN: f32 = 0.48
+const K_UPPER: f32 = 0.30
+const K_FORE: f32 = 0.28
+
+/// A crested great helm with a pointed visor.
+fn helm_mesh(n: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(0.0, 0.09, 0.10), ring(0.05, 0.13, 0.15), ring_at(0.0, 0.14, -0.02, 0.145, 0.18), ring(0.24, 0.14, 0.16), ring(0.31, 0.10, 0.12), ring(0.35, 0.03, 0.05)], n, true)
+    // The visor's beak.
+    loft(mut m, [ring_at(0.0, 0.06, -0.13, 0.06, 0.03), ring_at(0.0, 0.13, -0.19, 0.08, 0.05), ring_at(0.0, 0.2, -0.15, 0.07, 0.03)], 6, false)
+    // A ridge over the crown.
+    loft(mut m, [ring_at(0.0, 0.28, 0.0, 0.02, 0.15), ring_at(0.0, 0.37, 0.02, 0.015, 0.1)], 6, false)
+    m
+}
+
+fn plume_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring_at(0.0, 0.34, 0.0, 0.025, 0.06), ring_at(0.0, 0.42, 0.06, 0.04, 0.12), ring_at(0.0, 0.46, 0.16, 0.03, 0.12), ring_at(0.0, 0.47, 0.26, 0.01, 0.04)], 8, true)
+    m
+}
+
+/// A breastplate with a keel, narrowing to the waist.
+fn chest_mesh(n: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(0.0, 0.17, 0.12), ring(0.12, 0.16, 0.11), ring_at(0.0, 0.28, -0.01, 0.21, 0.15), ring_at(0.0, 0.42, -0.01, 0.24, 0.15), ring(0.52, 0.2, 0.12), ring(0.58, 0.09, 0.08)], n, true)
+    loft(mut m, [ring_at(0.0, 0.16, -0.12, 0.02, 0.02), ring_at(0.0, 0.36, -0.17, 0.03, 0.03), ring_at(0.0, 0.5, -0.13, 0.02, 0.02)], 6, false)
+    m
+}
+
+/// Brass belt, gorget and chest emblem.
+fn trim_mesh(n: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(0.04, 0.18, 0.13), ring(0.1, 0.175, 0.125)], n, false)
+    loft(mut m, [ring(0.53, 0.17, 0.13), ring(0.6, 0.11, 0.1)], n, false)
+    add(mut m, carved(v(0.04, 0.04, 0.02), 0.01), v(0.0, 0.07, -0.135))
+    put(mut m, shard_mesh(), v(0.0, 0.38, -0.19), kit.Turn {}, v(0.25, 0.14, 0.2))
+    m
+}
+
+fn skirt_mesh(n: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(-0.24, 0.25, 0.19), ring(-0.1, 0.21, 0.15), ring(0.05, 0.175, 0.125)], n, true)
+    m
+}
+
+/// Layered shoulder plates.
+fn pauldron_mesh(n: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(-0.04, 0.15, 0.16), ring(0.03, 0.14, 0.15), ring(0.09, 0.09, 0.1), ring(0.11, 0.03, 0.04)], n, true)
+    loft(mut m, [ring(-0.11, 0.13, 0.14), ring(-0.05, 0.135, 0.145)], n, false)
+    loft(mut m, [ring(-0.16, 0.11, 0.12), ring(-0.11, 0.115, 0.125)], n, false)
+    m
+}
+
+fn arm_mesh(n: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(-K_UPPER, 0.055, 0.055), ring(-0.15, 0.07, 0.07), ring(0.0, 0.075, 0.075)], n, true)
+    m
+}
+
+fn gauntlet_mesh(n: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(-K_FORE, 0.05, 0.05), ring(-0.18, 0.055, 0.055), ring(-0.05, 0.075, 0.075), ring(0.02, 0.065, 0.065)], n, true)
+    loft(mut m, [ring(-K_FORE - 0.1, 0.04, 0.05), ring(-K_FORE - 0.04, 0.055, 0.06), ring(-K_FORE + 0.01, 0.05, 0.05)], 8, false)
+    m
+}
+
+fn thigh_mesh(n: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(-K_THIGH, 0.075, 0.08), ring(-0.2, 0.1, 0.105), ring(0.02, 0.1, 0.1)], n, true)
+    m
+}
+
+/// A shin guard with a knee cop and a pointed sabaton.
+fn greave_mesh(n: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(-K_SHIN + 0.06, 0.06, 0.065), ring(-0.2, 0.08, 0.09), ring(0.0, 0.075, 0.08)], n, true)
+    loft(mut m, [ring_at(0.0, -0.07, -0.06, 0.06, 0.04), ring_at(0.0, 0.0, -0.1, 0.075, 0.05), ring_at(0.0, 0.07, -0.06, 0.06, 0.04)], 8, false)
+    loft(mut m, [ring_at(0.0, -K_SHIN - 0.02, -0.07, 0.075, 0.16), ring_at(0.0, -K_SHIN + 0.04, -0.05, 0.07, 0.13), ring_at(0.0, -K_SHIN + 0.1, 0.0, 0.06, 0.07)], 10, false)
+    m
+}
+
+/// A folded cloth panel hanging down from its top edge, drawn on both sides.
+fn cloak_mesh(long: f32, top: f32, bottom: f32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let (cols, rows) = (16u32, 10u32)
+    let points: Vec<kit.Vec3> = []
+    for r in 0..=rows {
+        let t = r.to_f32() / rows.to_f32()
+        let half = between(top, bottom, t)
+        for k in 0..=cols {
+            let u = k.to_f32() / cols.to_f32() * 2.0 - 1.0
+            let fold = (u * 11.0).sin() * 0.05 * (0.2 + t)
+            let wrap = -0.2 * u * u * (1.0 - 0.4 * t)
+            let hem = if r == rows { 0.06 * (u * 7.0).cos() } else { 0.0 }
+            points.push(v(u * half, -t * long + hem, fold + wrap + 0.14 * t * t))
+        }
+    }
+    let w = (cols + 1).to_u64()
+    for r in 0..rows.to_u64() {
+        for k in 0..cols.to_u64() {
+            let i = r * w + k
+            face4(mut m, points[i], points[i + 1], points[i + 1 + w], points[i + w], v(0.0, 0.0, 1.0))
+            face4(mut m, points[i], points[i + 1], points[i + 1 + w], points[i + w], v(0.0, 0.0, -1.0))
+        }
+    }
+    m
+}
+
+/// A short mantle over the shoulders that the cloak hangs from.
+fn mantle_mesh(n: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring_at(0.0, -0.12, 0.02, 0.3, 0.2), ring_at(0.0, -0.02, 0.01, 0.27, 0.17), ring(0.05, 0.14, 0.11)], n, true)
+    m
+}
+
+/// A diamond-section longsword pointing along -z from the grip.
+fn blade_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let part = kit.Mesh.new()
+    loft(mut part, [ring(0.0, 0.045, 0.012), ring(0.7, 0.038, 0.01), ring(1.0, 0.028, 0.008), ring(1.15, 0.002, 0.002)], 4, false)
+    put(mut m, part, v(0.0, 0.0, -0.1), along(kit.AHEAD), evenly(1.0))
+    m
+}
+
+fn hilt_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    rod(mut m, v(0.0, 0.0, 0.14), v(0.0, 0.0, -0.1), 0.022, 0.022, 8, true)
+    rod(mut m, v(-0.15, 0.0, -0.12), v(0.0, 0.0, -0.1), 0.015, 0.028, 6, false)
+    rod(mut m, v(0.15, 0.0, -0.12), v(0.0, 0.0, -0.1), 0.015, 0.028, 6, false)
+    add(mut m, stone(v(0.035, 0.035, 0.035), 4.0, 6), v(0.0, 0.0, 0.17))
+    m
+}
+
+/// A kite shield on the left forearm, facing -x.
+fn shield_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    loft(mut m, [ring(-0.4, 0.01, 0.01), ring(-0.18, 0.025, 0.17), ring(0.08, 0.03, 0.23), ring(0.24, 0.025, 0.21)], 4, false)
+    m
+}

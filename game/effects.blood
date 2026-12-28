@@ -1,0 +1,92 @@
+/// Danger rings on the floor and the flashes, sparks and dust of every blow.
+namespace game
+
+const DECAL_Y: f32 = 0.04
+const RING_GLOW: f32 = 1.8
+const DANGER_GROUND: u32 = 0x6A2414
+
+fn decal(mut p: kit.Picture, n: u32, at: kit.Vec3, yaw: f32, radius: f32, color: kit.Color, glow: f32, lift: f32) {
+    let r = radius.max(0.01)
+    p.add(kit.Thing { shape: .Own(n), at: at.plus(kit.UP.times(DECAL_Y + lift)), turn: about_y(yaw), size: v(r, 1.0, r), color, glow, casts: false, rough: 1.0 })
+}
+
+fn danger(mut p: kit.Picture, g: Play) {
+    let b = g.golem
+    if g.state != .Playing { return }
+    if b.mood == .Windup {
+        let k = ((b.age.to_f32() + p.between - 1.0) / TELEGRAPH_STEPS.to_f32()).clamp(0.0, 1.0)
+        let r = b.radius()
+        let sweep = b.attack == .Sweep
+        let (edge, hatch) = if sweep { (M_FAN_EDGE, M_FAN) } else { (M_RING, M_DISC) }
+        let pulse = 0.85 + 0.15 * (p.time * 30.0).sin()
+        // Hatched ground that grows to the edge as the blow nears, inside a crisp rim.
+        decal(mut p, hatch, b.mark, b.aim, r, hue(DANGER_GROUND), 0.3, 0.0)
+        decal(mut p, hatch, b.mark, b.aim, r * k, hue(DANGER), 0.8 + 0.8 * k, 0.015)
+        decal(mut p, edge, b.mark, b.aim, r * k, hue(FLASH), 1.2, 0.02)
+        decal(mut p, edge, b.mark, b.aim, r, hue(DANGER), RING_GLOW * pulse, 0.03)
+        if !sweep { p.ring(b.mark.plus(kit.UP.times(0.12)), about_x(std.f32.PI * 0.5), r, 0.12, hue(DANGER), 2.0 * pulse) }
+        p.lamp(b.mark.plus(kit.UP.times(1.0)), hue(DANGER), r * 2.5, 0.6 + k)
+    }
+    if b.mood == .Recover {
+        let left = 1.0 - b.age.to_f32() / b.recover_steps().to_f32()
+        p.ring(b.at.plus(kit.UP.times(0.08)), about_x(std.f32.PI * 0.5), STRIKE_REACH, 0.06, hue(OPENING), 0.4 + 0.6 * left)
+    }
+}
+
+fn feedback(mut p: kit.Picture, g: Play) {
+    let s = g.show
+    let k = p.between
+
+    let slam = s.age(s.slammed, k)
+    if slam < 1.2 {
+        let at = s.slam_at
+        let r = s.slam_radius
+        if slam < 0.4 {
+            let f = slam / 0.4
+            let edge = if s.slam_kind == .Sweep { M_FAN_EDGE } else { M_RING }
+            decal(mut p, edge, at, s.slam_aim, r * (1.0 + 0.25 * f), hue(FLASH).mix(hue(DANGER), f), 2.5 * (1.0 - f), 0.03)
+            p.lamp(at.plus(kit.UP.times(1.5)), hue(EMBER), r * 3.0, 3.0 * (1.0 - f))
+        }
+        let seed = g.seed + s.slammed.to_u64()
+        p.burst(seed, "slam_dust", at.plus(kit.UP.times(0.2)), slam, kit.Burst { look: .Smoke, count: 18, speed: r * 1.8, life: 0.9, size: 0.4, color: hue(DUST), falls: 0.4, way: kit.UP, spread: 1.0 })
+        p.burst(seed, "slam_sparks", at.plus(kit.UP.times(0.3)), slam, kit.Burst { count: 50, speed: 9.0, life: 0.8, size: 0.09, color: hue(AMBER), bright: 4.0, spread: 0.8 })
+        for n in 0..10u32 {
+            let a = n.to_f32() * std.f32.TAU / 10.0
+            let fly = slam.min(0.8)
+            let pos = at.plus(kit.way_of(a, 0.0).times(r * 0.4 + fly * 4.0)).plus(kit.UP.times((6.0 * fly - 7.5 * fly * fly).max(0.0)))
+            p.add(kit.Thing { shape: .Own(M_SHARD), at: pos, turn: about_x(fly * 8.0 + a), size: evenly(0.6 * (1.0 - slam / 1.2)), color: hue(SANDSTONE_DARK), stuff: .Stone })
+        }
+    }
+
+    let hit = s.age(s.struck, k)
+    if hit < 0.7 {
+        let at = s.struck_at
+        let seed = g.seed + s.struck.to_u64()
+        p.burst(seed, "hit", at, hit, kit.Burst { count: 40, speed: 8.0, life: 0.6, size: 0.08, color: hue(AMBER), bright: 5.0 })
+        p.burst(seed, "chips", at, hit, kit.Burst { look: .Smoke, count: 6, speed: 2.0, life: 0.6, size: 0.3, color: hue(BASALT_LIGHT), falls: 1.0 })
+        if hit < 0.12 { p.sprite(kit.Sprite { look: .Dust, at, tail: at, size: 2.2, color: hue(FLASH), bright: 4.0, fade: 1.0 - hit / 0.12 }) }
+    }
+    let clank = s.age(s.clanked, k)
+    if clank < 0.4 { p.burst(g.seed + s.clanked.to_u64(), "clank", s.clank_at, clank, kit.Burst { count: 14, speed: 5.0, life: 0.35, size: 0.05, color: hue(STEEL), bright: 3.0 }) }
+
+    let hurt = s.age(s.hurt, k)
+    if hurt < 0.6 {
+        let at = s.hurt_at.plus(kit.UP.times(1.1))
+        p.burst(g.seed + s.hurt.to_u64(), "hurt", at, hurt, kit.Burst { count: 36, speed: 7.0, life: 0.6, size: 0.08, color: hue(BLOOD_RED), bright: 3.0 })
+        if hurt < 0.15 { p.sprite(kit.Sprite { look: .Dust, at, tail: at, size: 2.6, color: hue(BLOOD_RED), bright: 3.0, fade: 1.0 - hurt / 0.15 }) }
+    }
+    let dodge = s.age(s.dodged, k)
+    if dodge < 0.5 { p.ring(g.knight.at.plus(kit.UP.times(0.1)), about_x(std.f32.PI * 0.5), 0.6 + dodge * 3.0, 0.08, hue(BLADE_GLOW), 2.0 * (1.0 - dodge / 0.5)) }
+
+    let rage = s.age(s.raged, k)
+    if rage < 1.5 {
+        let f = rage / 1.5
+        p.ring(g.golem.at.plus(kit.UP.times(0.3)), about_x(std.f32.PI * 0.5), 1.5 + 12.0 * f, 0.3, hue(EMBER), 2.5 * (1.0 - f))
+        p.burst(g.seed, "rage", g.golem.at.plus(kit.UP.times(3.5)), rage, kit.Burst { count: 90, speed: 10.0, life: 1.4, size: 0.1, color: hue(EMBER), bright: 4.0, falls: 2.0 })
+    }
+    if g.state == .Won {
+        let over = s.age(s.ended, k)
+        p.burst(g.seed, "fall", g.golem.at.plus(kit.UP.times(2.5)), over, kit.Burst { count: 120, speed: 11.0, life: 1.8, size: 0.12, color: hue(AMBER), bright: 4.0 })
+        p.burst(g.seed, "fall_dust", g.golem.at.plus(kit.UP.times(0.5)), over - 0.6, kit.Burst { look: .Smoke, count: 40, speed: 5.0, life: 2.0, size: 1.0, color: hue(DUST), falls: 0.1 })
+    }
+}

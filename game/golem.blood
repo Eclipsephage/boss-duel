@@ -1,0 +1,127 @@
+/// The golem's rules: stalking, a fixed pattern of telegraphed blows, and the recovery in which it can be hurt.
+namespace game
+
+@derive(Copy, Eq, Show)
+enum Mood { Stalk, Windup, Impact, Recover, Rage }
+
+@derive(Copy, Eq, Show)
+enum Attack { Slam, Sweep, Quake }
+
+fn Mood.name(m: Mood) -> str {
+    match m { .Stalk => "stalk", .Windup => "windup", .Impact => "impact", .Recover => "recover", .Rage => "rage" }
+}
+fn Attack.name(a: Attack) -> str { match a { .Slam => "slam", .Sweep => "sweep", .Quake => "quake" } }
+
+@derive(Copy, Eq, Show)
+struct Golem {
+    at: kit.Vec3
+    yaw: f32 = std.f32.PI
+    health: u32 = GOLEM_HEALTH
+    phase: u32 = 1
+    mood: Mood = .Stalk
+    age: u32 = 0
+    attack: Attack = .Slam
+    /// How many blows it has begun; this walks the pattern.
+    blows: u32 = 0
+    chained: u32 = 0
+    /// Where the current blow lands, and which way it faces, fixed when the warning begins.
+    mark: kit.Vec3 = kit.Vec3 {}
+    aim: f32 = 0.0
+}
+
+fn Golem.new() -> Golem { Golem { at: GOLEM_START } }
+
+fn Golem.enter(mut b: Golem, mood: Mood) { b.mood = mood ; b.age = 0 }
+
+/// Steps left of the warning, 0 when there is none.
+fn Golem.warning(b: Golem) -> u32 { if b.mood == .Windup { TELEGRAPH_STEPS - b.age } else { 0 } }
+
+fn Golem.recover_steps(b: Golem) -> u32 { if b.phase == 1 { RECOVER_ONE } else { RECOVER_TWO } }
+
+/// The fixed order of blows. The second phase leans on the wide ones.
+fn pattern(phase: u32, n: u32) -> Attack {
+    if phase == 1 {
+        match n % 4 { 0 => .Slam, 1 => .Sweep, 2 => .Slam, _ => .Quake }
+    } else {
+        match n % 4 { 0 => .Sweep, 1 => .Slam, 2 => .Quake, _ => .Slam }
+    }
+}
+
+fn Golem.radius(b: Golem) -> f32 {
+    match b.attack { .Slam => SLAM_RADIUS, .Sweep => SWEEP_RADIUS, .Quake => QUAKE_RADIUS }
+}
+
+/// Whether a place lies in the area of the current blow.
+fn Golem.covers(b: Golem, at: kit.Vec3) -> bool {
+    let off = at.minus(b.mark).level()
+    let far = off.length()
+    if far > b.radius() { return false }
+    if b.attack == .Sweep && far > 0.01 { return kit.turn_between(b.aim, kit.yaw_of(off)).abs() <= SWEEP_HALF }
+    true
+}
+
+fn Golem.threatens(b: Golem, at: kit.Vec3) -> bool { b.mood == .Windup && b.covers(at) }
+
+fn begin_blow(mut g: Play) {
+    let b = g.golem
+    let off = g.knight.at.minus(b.at).level()
+    b.attack = pattern(b.phase, b.blows)
+    b.blows += 1
+    b.aim = kit.yaw_of(off.unit_or(kit.way_of(b.yaw, 0.0)))
+    b.yaw = b.aim
+    b.mark = if b.attack == .Slam { b.at.plus(off.at_most(SLAM_REACH)) } else { b.at }
+    b.enter(.Windup)
+    g.golem = b
+    g.show.warned = g.show.clock
+}
+
+fn golem_step(mut g: Play) {
+    g.golem.age += 1
+    let b = g.golem
+    let off = g.knight.at.minus(b.at).level()
+    match b.mood {
+        .Stalk => {
+            let (wait, speed) = if b.phase == 1 { (STALK_ONE, STALK_SPEED_ONE) } else { (STALK_TWO, STALK_SPEED_TWO) }
+            let patience = if b.blows == 0 { OPENING_STEPS } else { wait }
+            b.yaw = kit.turn_towards(b.yaw, kit.yaw_of(off), GOLEM_TURN)
+            if off.length() > BODY_GAP + 0.8 {
+                b.at = inside_court(b.at.plus(off.unit().times(speed * kit.STEP)), GOLEM_ROAM)
+            }
+            g.golem = b
+            let near = off.length() < ENGAGE_RANGE || b.at.level().length() >= GOLEM_ROAM - 0.01
+            if (b.age >= patience && near) || b.age >= STALK_LIMIT {
+                g.golem.chained = 0
+                begin_blow(mut g)
+            }
+        }
+        .Windup => {
+            if b.age >= TELEGRAPH_STEPS {
+                g.golem.enter(.Impact)
+                g.show.slammed = g.show.clock
+                g.show.slam_at = b.mark
+                g.show.slam_radius = b.radius()
+                g.show.slam_kind = b.attack
+                g.show.slam_aim = b.aim
+                if b.covers(g.knight.at) {
+                    if g.knight.untouchable() {
+                        if g.knight.act == .Rolling { g.dodges += 1 ; g.show.dodged = g.show.clock }
+                    } else { hurt_knight(mut g, b.at) }
+                }
+            }
+        }
+        .Impact => {
+            if b.age >= IMPACT_STEPS {
+                if b.phase == 2 && b.chained + 1 < CHAIN_TWO {
+                    g.golem.chained += 1
+                    begin_blow(mut g)
+                } else { g.golem.enter(.Recover) }
+            }
+        }
+        .Recover => { if b.age >= b.recover_steps() { g.golem.enter(.Stalk) } }
+        .Rage => {
+            b.yaw = kit.turn_towards(b.yaw, kit.yaw_of(off), GOLEM_TURN)
+            g.golem = b
+            if b.age >= RAGE_STEPS { g.golem.enter(.Stalk) }
+        }
+    }
+}

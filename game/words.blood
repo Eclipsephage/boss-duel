@@ -1,0 +1,89 @@
+/// The start screen, the fighting HUD, and the win and lose screens.
+namespace game
+
+const PANEL_X: f32 = 5.0
+const PANEL_W: f32 = 66.0
+const TEXT_X: f32 = 10.0
+
+fn words(mut w: kit.Words, g: Play) {
+    let t = g.show.clock.to_f32() * kit.STEP
+    match g.state {
+        .Menu => title_screen(mut w, t)
+        .Playing => battle_hud(mut w, g, t)
+        .Won => end_screen(mut w, g, t, true)
+        .Lost => end_screen(mut w, g, t, false)
+    }
+}
+
+fn pulse(t: f32) -> f32 { 0.85 + 0.15 * (t * 3.0).sin() }
+
+fn title_screen(mut w: kit.Words, t: f32) {
+    let (ink, paper, gilt) = (hue(INK), hue(PARCHMENT), hue(GILT))
+    w.box(.Left, PANEL_X, 0.0, PANEL_W, 84.0, 3.0, ink.faded(0.78))
+    w.box(.Left, PANEL_X, 0.0, 1.0, 84.0, 0.5, gilt)
+    w.text(.Left, TEXT_X, -32.0, 10.0, gilt, "DUSK")
+    w.text(.Left, TEXT_X, -21.0, 10.0, gilt, "WARDEN")
+    w.box(.Left, TEXT_X, -14.0, 54.0, 0.5, 0.2, gilt.faded(0.7))
+    w.text(.Left, TEXT_X, -8.5, 4.4, paper, "Break the basalt golem")
+    w.text(.Left, TEXT_X, -3.0, 4.4, paper, "across its two phases.")
+    w.text(.Left, TEXT_X, 3.5, 4.0, paper.faded(0.8), "Roll clear of red rings.")
+    w.text(.Left, TEXT_X, 8.5, 4.0, paper.faded(0.8), "Strike on blue runes.")
+    w.text(.Left, TEXT_X, 15.5, 4.0, gilt, "WASD move   Mouse look")
+    w.text(.Left, TEXT_X, 21.0, 4.0, gilt, "Space roll  Click strike")
+    w.text(.Left, TEXT_X, 26.5, 4.0, gilt, "R restart")
+    w.text(.Left, TEXT_X, 35.0, 5.0, paper.faded(pulse(t)), "Press Enter to begin")
+}
+
+fn battle_hud(mut w: kit.Words, g: Play, t: f32) {
+    let (ink, paper, gilt) = (hue(INK), hue(PARCHMENT), hue(GILT))
+    let b = g.golem
+    // The golem's health, with a pale trail behind each loss.
+    w.box(.Top, 0.0, 3.0, 84.0, 13.0, 2.0, ink.faded(0.7))
+    w.text(.Top, 0.0, 4.5, 4.5, gilt, if b.phase == 1 { "THE WARDEN  -  I" } else { "THE WARDEN  -  II" })
+    let health = b.health.to_f32() / GOLEM_HEALTH.to_f32()
+    w.bar(.Top, 0.0, 11.0, 76.0, 2.6, g.show.trail_health.max(health), paper.faded(0.7))
+    if health > 0.0 { w.box(.Top, -76.0 * (1.0 - health) * 0.5, 11.0, 76.0 * health, 2.6, 0.8, if b.phase == 1 { hue(AMBER) } else { hue(EMBER) }) }
+
+    // Four health pips.
+    w.box(.BottomLeft, 3.0, 3.0, 34.0, 11.0, 2.0, ink.faded(0.7))
+    for n in 0..KNIGHT_PIPS {
+        let full = n < g.knight.pips
+        w.box(.BottomLeft, 6.0 + n.to_f32() * 7.5, 6.0, 5.5, 5.0, 1.5, if full { hue(BLOOD_RED) } else { paper.faded(0.2) })
+    }
+
+    let hurt = g.show.since(g.show.hurt).to_f32()
+    if hurt < 20.0 { w.box(.BottomLeft, 3.0, 3.0, 34.0, 11.0, 2.0, hue(BLOOD_RED).faded(0.4 * (1.0 - hurt / 20.0))) }
+
+    if b.mood == .Rage {
+        w.box(.Top, 0.0, 20.0, 60.0, 10.0, 2.0, ink.faded(0.7))
+        w.text(.Top, 0.0, 22.5, 5.0, hue(EMBER), "THE WARDEN RAGES")
+    } else if b.mood == .Recover {
+        hint(mut w, "STRIKE NOW", hue(OPENING), pulse(t))
+    } else if g.show.since(g.show.clanked) < 50 {
+        hint(mut w, "Wait for it to recover", paper, 1.0)
+    } else if g.ticks < 240 {
+        hint(mut w, "Space rolls through danger", paper, 1.0 - soft(180.0, 240.0, g.ticks.to_f32()))
+    }
+}
+
+fn hint(mut w: kit.Words, text: str, color: kit.Color, k: f32) {
+    w.box(.Bottom, 0.0, 4.0, text.len().to_f32() * 2.3 + 8.0, 8.0, 2.0, hue(INK).faded(0.65 * k))
+    w.text(.Bottom, 0.0, 5.8, 4.4, color.faded(k), text)
+}
+
+fn end_screen(mut w: kit.Words, g: Play, t: f32, won: bool) {
+    let since = g.show.since(g.show.ended)
+    if since < END_DELAY { return }
+    let k = soft(END_DELAY.to_f32(), END_DELAY.to_f32() + 30.0, since.to_f32())
+    let (ink, paper) = (hue(INK), hue(PARCHMENT))
+    let accent = if won { hue(GILT) } else { hue(BLOOD_RED) }
+    w.box(.Left, PANEL_X, 0.0, PANEL_W, 56.0, 3.0, ink.faded(0.78 * k))
+    w.box(.Left, PANEL_X, 0.0, 1.0, 56.0, 0.5, accent.faded(k))
+    w.text(.Left, TEXT_X, -17.0, 9.0, accent.faded(k), if won { "VICTORY" } else { "FALLEN" })
+    w.box(.Left, TEXT_X, -10.0, 54.0, 0.5, 0.2, accent.faded(0.7 * k))
+    w.text(.Left, TEXT_X, -4.0, 4.4, paper.faded(k), if won { "The Warden is broken." } else { "The Warden still stands." })
+    w.text(.Left, TEXT_X, 2.5, 4.0, paper.faded(0.8 * k), if won { "Goal met: Warden felled." } else { "Goal: fell the Warden." })
+    let secs = g.ticks / 60
+    w.text(.Left, TEXT_X, 9.0, 4.0, paper.faded(0.8 * k), "${g.hits} strikes landed in ${secs}s")
+    w.text(.Left, TEXT_X, 19.0, 5.0, accent.faded(k * pulse(t)), "Press R to restart")
+}

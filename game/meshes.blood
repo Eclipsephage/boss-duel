@@ -1,0 +1,73 @@
+/// The list of every own mesh. Each constant is the place of its mesh in `all_meshes`.
+namespace game
+
+const M_FLOOR: u32 = 0
+const M_INLAY: u32 = 1
+const M_RIM: u32 = 2
+const M_COLUMN: u32 = 3
+const M_STUMP: u32 = 4
+const M_DRUM: u32 = 5
+const M_RUBBLE: u32 = 6
+const M_DUNES: u32 = 7
+const M_MESA: u32 = 8
+const M_BRAZIER: u32 = 9
+const M_COALS: u32 = 10
+const M_ARCH: u32 = 11
+
+const M_HELM: u32 = 12
+const M_PLUME: u32 = 13
+const M_CHEST: u32 = 14
+const M_TRIM: u32 = 15
+const M_PAULDRON: u32 = 16
+const M_ARM: u32 = 17
+const M_GAUNTLET: u32 = 18
+const M_THIGH: u32 = 19
+const M_GREAVE: u32 = 20
+const M_CLOAK: u32 = 21
+const M_MANTLE: u32 = 22
+const M_BLADE: u32 = 23
+const M_HILT: u32 = 24
+const M_SHIELD: u32 = 25
+const M_SKIRT: u32 = 26
+
+const M_G_TORSO: u32 = 27
+const M_G_HEAD: u32 = 28
+const M_G_SHOULDER: u32 = 29
+const M_G_UPPER: u32 = 30
+const M_G_FIST: u32 = 31
+const M_G_THIGH: u32 = 32
+const M_G_SHIN: u32 = 33
+const M_G_PELVIS: u32 = 34
+const M_G_RUNES: u32 = 35
+const M_G_EYES: u32 = 36
+const M_G_FIST_RUNES: u32 = 37
+const M_G_CORE: u32 = 38
+
+const M_RING: u32 = 39
+const M_DISC: u32 = 40
+const M_FAN: u32 = 41
+const M_FAN_EDGE: u32 = 42
+const M_SHARD: u32 = 43
+const M_SLASH: u32 = 44
+
+fn all_meshes(level: u32) -> Vec<kit.Mesh> {
+    let fine = if level == 0 { 10u32 } else { 16u32 }
+    [
+        floor_mesh(fine * 4), inlay_mesh(fine * 4), rim_mesh(fine * 3),
+        column_mesh(6.5, false), column_mesh(2.6, true), drum_mesh(), rubble_mesh(),
+        dunes_mesh(fine * 3), mesa_mesh(), brazier_mesh(), coals_mesh(), arch_mesh(),
+        helm_mesh(fine), plume_mesh(), chest_mesh(fine), trim_mesh(fine), pauldron_mesh(fine),
+        arm_mesh(fine), gauntlet_mesh(fine), thigh_mesh(fine), greave_mesh(fine),
+        cloak_mesh(1.15, 0.27, 0.5), mantle_mesh(fine),
+        blade_mesh(), hilt_mesh(), shield_mesh(), skirt_mesh(fine),
+        golem_torso(), golem_head(), golem_shoulder(), golem_upper(), golem_fist(),
+        golem_thigh(), golem_shin(), golem_pelvis(), golem_runes(), golem_eyes(), golem_fist_runes(), golem_core(),
+        band(0.96, 1.0, std.f32.PI, 96), hatch_mesh(std.f32.PI, 64),
+        hatch_mesh(SWEEP_HALF, 40), fan_edge_mesh(), shard_mesh(), slash_mesh(),
+    ]
+}
+
+/// A thing of one of the own meshes.
+fn own(n: u32, at: kit.Vec3, color: u32, stuff: kit.Stuff) -> kit.Thing {
+    kit.Thing { shape: .Own(n), at, color: hue(color), stuff, rough: 0.85 }
+}

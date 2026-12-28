@@ -1,0 +1,30 @@
+/// What is heard, read from the events the rules stamped in this step.
+namespace game
+
+const S_MUSIC: u32 = 0
+const S_SWING: u32 = 1
+const S_SLAM: u32 = 2
+const S_WARN: u32 = 3
+const S_CLANK: u32 = 4
+
+fn heard(g: Play, mut s: kit.Sound) {
+    let e = g.show
+    s.hold(.Own(S_MUSIC), kit.How { loud: 0.25 })
+    s.hold(.Wind, kit.How { loud: 0.12 })
+    if e.just(e.swung) { s.play(.Own(S_SWING), kit.How { loud: 0.5 }) }
+    if e.just(e.rolled) { s.play(.Jump, kit.How { loud: 0.5, pitch: 0.8 }) }
+    if e.just(e.struck) { s.play(.Hit, kit.How { loud: 0.8, pitch: 1.1 }) }
+    if e.just(e.clanked) { s.play(.Own(S_CLANK), kit.How { loud: 0.6 }) }
+    if e.just(e.warned) { s.play(.Own(S_WARN), kit.How { loud: 0.5 }) }
+    if e.just(e.slammed) { s.play(.Own(S_SLAM), kit.How { loud: 0.9 }) }
+    if e.just(e.hurt) { s.play(.Hit, kit.How { loud: 1.0, pitch: 0.7 }) }
+    if e.just(e.dodged) { s.play(.Near, kit.How { loud: 0.6 }) }
+    if e.just(e.raged) { s.play(.Break, kit.How { loud: 1.0, pitch: 0.5 }) }
+    if g.state == .Playing && g.knight.act == .Free && e.knight.run > 0.4 {
+        if (e.knight.stride / std.f32.PI).floor() != (e.knight_was.stride / std.f32.PI).floor() { s.play(.Step, kit.How { loud: 0.3 }) }
+    }
+    if e.since(e.ended) == 20 {
+        if g.state == .Won { s.play(.Win, kit.How { loud: 0.9 }) }
+        if g.state == .Lost { s.play(.Lose, kit.How { loud: 0.9 }) }
+    }
+}

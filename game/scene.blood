@@ -1,0 +1,95 @@
+/// The whole picture: golden-hour light and air, the ruined court, and the desert beyond.
+namespace game
+
+const SUN_WAY: kit.Vec3 = kit.Vec3 { x: -0.85, y: 0.3, z: 0.3 }
+const SUN_COLOR: u32 = 0xFFB46A
+const SKY_COLOR: u32 = 0x3E4F86
+const HORIZON_COLOR: u32 = 0xF2A462
+const FURY_HORIZON: u32 = 0xE8784A
+const SHADE: f32 = 0.42
+const HAZE: f32 = 220.0
+const EXPOSURE: f32 = 1.3
+
+fn paint(mut p: kit.Picture, g: Play) {
+    p.camera = g.show.seen_before.mix(g.show.seen, p.between)
+    light_and_air(mut p, g)
+    court(mut p, g)
+    danger(mut p, g)
+    draw_golem(mut p, g)
+    draw_knight(mut p, g)
+    feedback(mut p, g)
+    words(mut p.words, g)
+}
+
+fn light_and_air(mut p: kit.Picture, g: Play) {
+    let fury = g.show.fury
+    p.sun = SUN_WAY
+    p.sun_color = hue(SUN_COLOR).mix(hue(EMBER), fury * 0.3)
+    p.sky = hue(SKY_COLOR)
+    p.horizon = hue(HORIZON_COLOR).mix(hue(FURY_HORIZON), fury)
+    p.shade = SHADE
+    p.haze = HAZE
+    p.clouds = 0.45
+    p.exposure = EXPOSURE
+    p.bloom = 1.1
+}
+
+fn court(mut p: kit.Picture, g: Play) {
+    let o = kit.Vec3 {}
+    p.add(kit.Thing { casts: false, ..own(M_FLOOR, o, SANDSTONE, .Limestone) })
+    p.add(kit.Thing { casts: false, ..own(M_INLAY, o, INLAY, .Stone) })
+    p.add(own(M_RIM, o, SANDSTONE_DARK, .Limestone))
+    p.add(kit.Thing { casts: false, ..own(M_DUNES, o, DUNE, .Sand) })
+
+    for k in 0..COLUMN_COUNT {
+        let f = k.to_f32()
+        let a = (f + 0.5) * std.f32.TAU / COLUMN_COUNT.to_f32()
+        let at = kit.way_of(a, 0.0).times(COLUMN_RING)
+        if hides_view(p.camera.at, g.show.focus, at) { continue }
+        let broken = k % 3 != 0
+        let tall = if broken { 0.8 + 0.9 * (wobble(f, 2.0) * 0.5 + 0.5) } else { 1.0 + 0.1 * wobble(f, 4.0) }
+        let color = hue(SANDSTONE_PALE).mix(hue(SANDSTONE_DARK), 0.3 + 0.3 * wobble(f, 5.0))
+        p.add(kit.Thing { shape: .Own(if broken { M_STUMP } else { M_COLUMN }), at, turn: about_y(a + f), size: v(1.0, tall, 1.0), color, stuff: .Limestone, rough: 0.9 })
+        if broken {
+            let side = at.plus(kit.way_of(a + 1.4, 0.0).times(1.8))
+            p.add(kit.Thing { turn: about_y(a * 3.0), ..own(M_RUBBLE, side, SANDSTONE_DARK, .Limestone) })
+        }
+    }
+    for k in 0..4u32 {
+        let a = 0.4 + k.to_f32() * std.f32.PI * 0.5
+        p.add(kit.Thing { turn: about_y(a + 0.6), ..own(M_DRUM, kit.way_of(a, 0.0).times(14.3), SANDSTONE, .Limestone) })
+        brazier(mut p, g, k, kit.way_of(a + 0.78, 0.0).times(14.2))
+    }
+    p.add(kit.Thing { at: v(-14.0, -2.2, -30.0), turn: about_y(0.4), size: evenly(1.6), ..own(M_ARCH, o, SANDSTONE_DARK, .Limestone) })
+    p.add(kit.Thing { at: v(28.0, -2.2, -18.0), turn: about_y(-0.9), size: evenly(1.3), ..own(M_ARCH, o, SANDSTONE_DARK, .Limestone) })
+    for k in 0..9u32 {
+        let f = k.to_f32()
+        let a = f * std.f32.TAU / 9.0 + 0.2 * wobble(f, 1.0)
+        let far = 120.0 + 40.0 * wobble(f, 6.0)
+        let size = v(26.0 + 10.0 * wobble(f, 8.0), 18.0 + 10.0 * wobble(f, 3.0), 22.0)
+        p.add(kit.Thing { shape: .Own(M_MESA), at: kit.way_of(a, 0.0).times(far).plus(kit.UP.times(-4.0)), turn: about_y(a), size, color: hue(MESA), stuff: .Stone, rough: 1.0, casts: false })
+    }
+    p.motes(g.seed, "embers", v(0.0, 2.5, 0.0), v(28.0, 6.0, 28.0), if g.detail == 0 { 30 } else { 90 }, hue(AMBER), 1.6)
+}
+
+/// Whether a column stands between the camera and the fight.
+fn hides_view(eye: kit.Vec3, focus: kit.Vec3, at: kit.Vec3) -> bool {
+    let line = focus.minus(eye).level()
+    let long = line.length()
+    if long < 0.01 { return false }
+    let d = line.times(1.0 / long)
+    let rel = at.minus(eye).level()
+    let t = rel.dot(d)
+    t > -1.5 && t < long && rel.minus(d.times(t)).length() < 1.8
+}
+
+fn brazier(mut p: kit.Picture, g: Play, k: u32, at: kit.Vec3) {
+    p.add(kit.Thing { metal: 0.6, rough: 0.5, ..own(M_BRAZIER, at, BASALT_DARK, .Metal) })
+    p.add(kit.Thing { glow: 1.6, casts: false, ..own(M_COALS, at, EMBER, .Plain) })
+    let top = at.plus(kit.UP.times(1.65))
+    let name = "brazier$k"
+    p.stream(g.seed, name, top, kit.Burst { look: .Dust, color: hue(EMBER), count: 14, speed: 1.4, life: 0.7, size: 0.5, falls: -2.0, spread: 0.3, bright: 1.6 })
+    p.stream(g.seed + 3, name, top, kit.Burst { color: hue(AMBER), count: 6, speed: 2.4, life: 1.4, size: 0.04, falls: -0.8, spread: 0.4, bright: 5.0 })
+    let flicker = 0.85 + 0.15 * (p.time * 13.0 + k.to_f32()).sin()
+    p.lamp(top.plus(kit.UP.times(0.5)), hue(AMBER), 8.0, 1.2 * flicker)
+}

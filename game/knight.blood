@@ -1,0 +1,120 @@
+/// The knight's rules: running, dodge-rolling, striking and being hurt.
+namespace game
+
+@derive(Copy, Eq, Show)
+enum Act { Free, Rolling, Striking, Hurt }
+
+@derive(Copy, Eq, Show)
+struct Knight {
+    at: kit.Vec3
+    velocity: kit.Vec3 = kit.Vec3 {}
+    yaw: f32 = 0.0
+    pips: u32 = KNIGHT_PIPS
+    act: Act = .Free
+    /// Steps since the current act began.
+    age: u32 = 0
+    way: kit.Vec3 = kit.AHEAD
+    roll_rest: u32 = 0
+    safe: u32 = 0
+    /// Alternates the side of each swing.
+    swings: u32 = 0
+}
+
+fn Knight.new() -> Knight { Knight { at: KNIGHT_START } }
+
+fn Knight.begin(mut k: Knight, act: Act) { k.act = act ; k.age = 0 }
+
+fn Knight.untouchable(k: Knight) -> bool {
+    k.safe > 0 || (k.act == .Rolling && k.age < ROLL_SAFE_STEPS)
+}
+
+fn knight_step(mut g: Play, i: kit.Input) {
+    let k = g.knight
+    let wish = kit.wish(i.axis(LEFT, RIGHT), i.axis(BACK, AHEAD), g.eye_yaw)
+    let to_golem = g.golem.at.minus(k.at).level()
+    if k.roll_rest > 0 { k.roll_rest -= 1 }
+    if k.safe > 0 { k.safe -= 1 }
+    k.age += 1
+
+    // A roll may cut a strike short once the blade has landed.
+    let can_roll = k.roll_rest == 0 && (k.act == .Free || (k.act == .Striking && k.age > STRIKE_LANDS))
+    if i.pressed(ROLL) && can_roll {
+        k.begin(.Rolling)
+        k.way = wish.unit_or(kit.way_of(k.yaw, 0.0))
+        k.yaw = kit.yaw_of(k.way)
+        g.show.rolled = g.show.clock
+    } else if i.pressed(STRIKE) && k.act == .Free {
+        k.begin(.Striking)
+        k.swings += 1
+        // Near the golem the blade finds it by itself; elsewhere it goes where the knight looks.
+        if to_golem.length() < STRIKE_REACH * 2.0 { k.yaw = kit.yaw_of(to_golem) } else if wish.length() > 0.1 { k.yaw = kit.yaw_of(wish) }
+        g.show.swung = g.show.clock
+    }
+
+    match k.act {
+        .Free => {
+            k.velocity = k.velocity.towards(wish.times(RUN_SPEED), RUN_GRIP * kit.STEP)
+            if wish.length() > 0.1 { k.yaw = kit.turn_towards(k.yaw, kit.yaw_of(wish), KNIGHT_TURN) }
+        }
+        .Rolling => {
+            let t = k.age.to_f32() / ROLL_STEPS.to_f32()
+            k.velocity = k.way.times(ROLL_SPEED * (1.25 - 0.6 * t))
+            if k.age >= ROLL_STEPS { k.begin(.Free) ; k.roll_rest = ROLL_REST }
+        }
+        .Striking => {
+            let lunge = if k.age <= STRIKE_LANDS { kit.way_of(k.yaw, 0.0).times(STRIKE_LUNGE) } else { wish.times(RUN_SPEED * STRIKE_WALK) }
+            k.velocity = k.velocity.towards(lunge, RUN_GRIP * kit.STEP)
+            if k.age >= STRIKE_STEPS { k.begin(.Free) }
+        }
+        .Hurt => {
+            k.velocity = k.velocity.towards(kit.Vec3 {}, RUN_GRIP * 0.4 * kit.STEP)
+            if k.age >= HURT_STEPS { k.begin(.Free) }
+        }
+    }
+
+    let next = k.at.plus(k.velocity.times(kit.STEP))
+    let off = next.minus(g.golem.at).level()
+    if off.length() < BODY_GAP { next = g.golem.at.plus(off.unit_or(kit.vec3(0.0, 0.0, 1.0)).times(BODY_GAP)) }
+    k.at = inside_court(next, COURT_RADIUS)
+    g.knight = k
+    if k.act == .Striking && k.age == STRIKE_LANDS { land_strike(mut g) }
+}
+
+/// Only a golem that recovers can be wounded; at any other time the blade glances off.
+fn land_strike(mut g: Play) {
+    let off = g.golem.at.minus(g.knight.at).level()
+    if off.length() > STRIKE_REACH { return }
+    let facing = kit.way_of(g.knight.yaw, 0.0).dot(off.unit_or(kit.AHEAD))
+    if facing < 0.3 { return }
+    let spot = g.golem.at.minus(off.unit_or(kit.AHEAD).times(1.3)).plus(kit.UP.times(1.4))
+    if g.golem.mood != .Recover {
+        g.show.clanked = g.show.clock
+        g.show.clank_at = spot
+        return
+    }
+    g.golem.health -= 1
+    g.hits += 1
+    g.stop = HIT_STOP
+    g.show.struck = g.show.clock
+    g.show.struck_at = spot
+    if g.golem.health == 0 { finish(mut g, .Won) ; return }
+    if g.golem.phase == 1 && g.golem.health <= SECOND_PHASE_AT {
+        g.golem.phase = 2
+        g.golem.enter(.Rage)
+        g.show.raged = g.show.clock
+        g.knight.velocity = off.unit_or(kit.AHEAD).times(-RAGE_PUSH)
+    }
+}
+
+fn hurt_knight(mut g: Play, from: kit.Vec3) {
+    let k = g.knight
+    k.pips -= 1
+    k.safe = HURT_SAFE
+    k.begin(.Hurt)
+    k.velocity = k.at.minus(from).level().unit_or(kit.vec3(0.0, 0.0, 1.0)).times(HURT_PUSH)
+    g.knight = k
+    g.stop = HURT_STOP
+    g.show.hurt = g.show.clock
+    g.show.hurt_at = k.at
+    if k.pips == 0 { finish(mut g, .Lost) }
+}

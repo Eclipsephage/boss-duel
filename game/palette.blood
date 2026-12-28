@@ -1,0 +1,40 @@
+/// The one style of Dusk Warden: carved, sun-worn sandstone under an amber sunset,
+/// set against cobalt steel and dark basalt lit by amber runes.
+namespace game
+
+// Stone of the court.
+const SANDSTONE: u32 = 0xC49A6C
+const SANDSTONE_DARK: u32 = 0x9A6E4C
+const SANDSTONE_PALE: u32 = 0xD6B48A
+const INLAY: u32 = 0x8A6248
+const DUNE: u32 = 0xB98556
+const MESA: u32 = 0x8C5A48
+
+// The knight.
+const COBALT: u32 = 0x24489E
+const COBALT_DEEP: u32 = 0x16285E
+const STEEL: u32 = 0xB8C4D6
+const BRASS: u32 = 0xC8963E
+const LEATHER: u32 = 0x3E2A22
+const BLADE_GLOW: u32 = 0x7FB4FF
+
+// The golem.
+const BASALT: u32 = 0x45424A
+const BASALT_LIGHT: u32 = 0x5E5860
+const BASALT_DARK: u32 = 0x2C2A31
+const AMBER: u32 = 0xFF9A1E
+const EMBER: u32 = 0xFF5A1A
+
+// Warnings and feedback.
+const DANGER: u32 = 0xFF3B14
+const OPENING: u32 = 0x6FD8FF
+const FLASH: u32 = 0xFFE2B0
+const DUST: u32 = 0xC9A47E
+
+// Words.
+const INK: u32 = 0x1A1210
+const PARCHMENT: u32 = 0xF4E6CC
+const GILT: u32 = 0xF2B04A
+const BLOOD_RED: u32 = 0xE0483A
+
+fn hue(hex: u32) -> kit.Color { kit.rgb(hex) }

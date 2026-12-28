@@ -1,0 +1,13 @@
+# Stand still and let the Warden take all four pips.
+seed 7
+wait 1s
+expect state = menu
+tap begin
+expect state = playing
+until mood = windup within 5s
+expect warning >= 41
+until state = lost within 60s
+expect pips = 0
+expect golem_health = 20
+wait 2s
+expect state = lost

@@ -1,0 +1,47 @@
+/// The game's own player: it rolls out of each warning and strikes while the golem recovers.
+/// `orc play --auto` records it as the winning play.
+namespace game
+
+const PILOT_ROLL_AT: u32 = 16
+const PILOT_WAIT_RANGE: f32 = 3.4
+const PILOT_STRIKE_RANGE: f32 = 2.9
+
+/// The keys that move most nearly along `way`, seen from the camera.
+fn keys_toward(g: Play, way: kit.Vec3) -> u32 {
+    let local = way.level().unit().turned(-g.eye_yaw)
+    let held: u32 = 0
+    if local.x > 0.38 { held |= kit.holding([RIGHT]) } else if local.x < -0.38 { held |= kit.holding([LEFT]) }
+    if local.z > 0.38 { held |= kit.holding([BACK]) } else if local.z < -0.38 { held |= kit.holding([AHEAD]) }
+    held
+}
+
+/// A press only counts when the key was up in the step before.
+fn tap(g: Play, action: u32) -> u32 {
+    let bit = kit.holding([action])
+    if g.held & bit != 0 { 0 } else { bit }
+}
+
+fn pilot(g: Play) -> u32 {
+    if g.state == .Menu { return kit.holding([BEGIN]) }
+    if g.state != .Playing { return 0 }
+    let (k, b) = (g.knight, g.golem)
+    let to = b.at.minus(k.at).level()
+    let far = to.length()
+    if b.mood == .Windup {
+        if !b.covers(k.at) { return 0 }
+        // Sideways out of a slam or sweep, straight back from a quake; into the court if the rim is near.
+        let out = k.at.minus(b.mark).level().unit_or(to.times(-1.0).unit_or(kit.AHEAD))
+        let escape = if b.attack == .Quake { out } else { out.turned(std.f32.PI * 0.5) }
+        if k.at.plus(escape.times(4.0)).length() > COURT_RADIUS { escape = k.at.times(-1.0).level().unit_or(escape) }
+        let keys = keys_toward(g, escape)
+        if b.warning() <= PILOT_ROLL_AT && k.roll_rest == 0 { return keys | tap(g, ROLL) }
+        return 0
+    }
+    if b.mood == .Recover {
+        if far > PILOT_STRIKE_RANGE { return keys_toward(g, to) }
+        if k.act == .Free { return tap(g, STRIKE) }
+        return 0
+    }
+    if far > PILOT_WAIT_RANGE { return keys_toward(g, to) }
+    0
+}

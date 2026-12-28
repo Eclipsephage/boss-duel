@@ -1,0 +1,185 @@
+/// Tools for sculpting the game's own triangle meshes: lofts through rings, lathes, faceted stones,
+/// and joining many parts into one mesh.
+namespace game
+
+/// One cross-section of a loft: an ellipse around `at`, `wide` along x and `deep` along z.
+@derive(Copy)
+struct Ring {
+    at: kit.Vec3
+    wide: f32
+    deep: f32
+    /// 2 is an ellipse, higher is squarer.
+    square: f32 = 2.0
+}
+
+fn ring(y: f32, wide: f32, deep: f32) -> Ring { Ring { at: kit.vec3(0.0, y, 0.0), wide, deep } }
+fn ring_at(x: f32, y: f32, z: f32, wide: f32, deep: f32) -> Ring { Ring { at: kit.vec3(x, y, z), wide, deep } }
+fn slab(y: f32, wide: f32, deep: f32) -> Ring { Ring { at: kit.vec3(0.0, y, 0.0), wide, deep, square: 4.0 } }
+fn slab_at(x: f32, y: f32, z: f32, wide: f32, deep: f32) -> Ring { Ring { at: kit.vec3(x, y, z), wide, deep, square: 4.0 } }
+
+fn v(x: f32, y: f32, z: f32) -> kit.Vec3 { kit.vec3(x, y, z) }
+
+fn Ring.point(r: Ring, a: f32) -> kit.Vec3 {
+    let (c, s) = (a.cos(), a.sin())
+    let e = 2.0 / r.square
+    let x = c.abs().pow(e) * if c < 0.0 { -1.0f32 } else { 1.0 }
+    let z = s.abs().pow(e) * if s < 0.0 { -1.0f32 } else { 1.0 }
+    r.at.plus(v(x * r.wide, 0.0, z * r.deep))
+}
+
+/// A flat triangle whose front faces along `out`, whatever order its corners come in.
+fn face(mut m: kit.Mesh, a: kit.Vec3, b: kit.Vec3, c: kit.Vec3, out: kit.Vec3) {
+    if b.minus(a).cross(c.minus(a)).dot(out) >= 0.0 { m.triangle(a, b, c) } else { m.triangle(a, c, b) }
+}
+fn face4(mut m: kit.Mesh, a: kit.Vec3, b: kit.Vec3, c: kit.Vec3, d: kit.Vec3, out: kit.Vec3) {
+    face(mut m, a, b, c, out)
+    face(mut m, a, c, d, out)
+}
+
+/// A closed skin through the rings, listed from bottom to top. `smooth` shares normals; otherwise each face is cut flat.
+fn loft(mut m: kit.Mesh, rings: [Ring], sides: u32, smooth: bool) {
+    let n = rings.len()
+    if n < 2 { return }
+    let points: Vec<kit.Vec3> = []
+    for r in rings { for k in 0..sides { points.push(r.point(k.to_f32() * std.f32.TAU / sides.to_f32())) } }
+    let w = sides.to_u64()
+    if smooth {
+        let base = m.corners.len().to_u32()
+        for i in 0..n {
+            for k in 0..w {
+                let here = points[i * w + k]
+                let around = points[i * w + (k + 1) % w].minus(points[i * w + (k + w - 1) % w])
+                let up = points[std.num.min(i + 1, n - 1) * w + k].minus(points[if i == 0 { 0 } else { i - 1 } * w + k])
+                let radial = here.minus(rings[i].at)
+                let normal = up.cross(around).unit_or(radial.unit_or(kit.UP))
+                if normal.dot(radial) < 0.0 { normal = normal.times(-1.0) }
+                let _ = m.corner(here, normal)
+            }
+        }
+        for i in 0..n - 1 {
+            for k in 0..w {
+                let (a, b) = (i * w + k, i * w + (k + 1) % w)
+                let (c, d) = (a + w, b + w)
+                let out = points[a].plus(points[d]).times(0.5).minus(rings[i].at.mix(rings[i + 1].at, 0.5))
+                let flip = points[b].minus(points[a]).cross(points[d].minus(points[a])).dot(out) < 0.0
+                let (ia, ib, ic, id) = (base + a.to_u32(), base + b.to_u32(), base + c.to_u32(), base + d.to_u32())
+                if flip { m.join(ia, id, ib) ; m.join(ia, ic, id) } else { m.join(ia, ib, id) ; m.join(ia, id, ic) }
+            }
+        }
+    } else {
+        for i in 0..n - 1 {
+            for k in 0..w {
+                let (a, b) = (i * w + k, i * w + (k + 1) % w)
+                let out = points[a].plus(points[b + w]).times(0.5).minus(rings[i].at.mix(rings[i + 1].at, 0.5))
+                face4(mut m, points[a], points[b], points[b + w], points[a + w], out)
+            }
+        }
+    }
+    let down = rings[0].at.minus(rings[1].at).unit_or(kit.UP.times(-1.0))
+    let up = rings[n - 1].at.minus(rings[n - 2].at).unit_or(kit.UP)
+    for k in 0..w {
+        let j = (k + 1) % w
+        face(mut m, rings[0].at, points[k], points[j], down)
+        face(mut m, rings[n - 1].at, points[(n - 1) * w + k], points[(n - 1) * w + j], up)
+    }
+}
+
+/// A turned shape from (radius, height) pairs, bottom to top.
+fn lathe(mut m: kit.Mesh, profile: [(f32, f32)], sides: u32, smooth: bool) {
+    let rings: Vec<Ring> = [ring(y, r, r) for (r, y) in profile]
+    loft(mut m, rings, sides, smooth)
+}
+
+/// Adds `part` to `m`, stretched, turned and moved.
+fn put(mut m: kit.Mesh, part: kit.Mesh, at: kit.Vec3, turn: kit.Turn, size: kit.Vec3) {
+    let base = m.corners.len().to_u32()
+    for c in part.corners {
+        let p = turn.apply(v(c[0] * size.x, c[1] * size.y, c[2] * size.z)).plus(at)
+        let n = turn.apply(v(c[3] / size.x, c[4] / size.y, c[5] / size.z).unit_or(kit.UP))
+        let _ = m.corner(p, n)
+    }
+    for i in part.indices { m.indices.push(base + i) }
+}
+fn add(mut m: kit.Mesh, part: kit.Mesh, at: kit.Vec3) { put(mut m, part, at, kit.Turn {}, v(1.0, 1.0, 1.0)) }
+
+/// A cheap repeatable wobble in -1..1 for sculpting wear.
+fn wobble(a: f32, b: f32) -> f32 {
+    let x = (a * 12.9898 + b * 78.233).sin() * 43758.547
+    (x - x.floor()) * 2.0 - 1.0
+}
+
+/// A hewn stone: a lumpy, faceted lump of the given half sizes.
+fn stone(half: kit.Vec3, seed: f32, sides: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let rows = 4u32
+    let points: Vec<kit.Vec3> = []
+    for r in 0..=rows {
+        let lat = (r.to_f32() / rows.to_f32() - 0.5) * std.f32.PI * 0.86
+        for k in 0..sides {
+            let a = (k.to_f32() + 0.5 * (r % 2).to_f32()) * std.f32.TAU / sides.to_f32()
+            let bump = 1.0 + 0.16 * wobble(seed + r.to_f32(), k.to_f32())
+            points.push(v(a.cos() * lat.cos() * half.x, lat.sin() * half.y, a.sin() * lat.cos() * half.z).times(bump))
+        }
+    }
+    let w = sides.to_u64()
+    for r in 0..rows.to_u64() {
+        for k in 0..w {
+            let (a, b) = (r * w + k, r * w + (k + 1) % w)
+            face4(mut m, points[a], points[b], points[b + w], points[a + w], points[a].plus(points[b + w]))
+        }
+    }
+    let (top, bottom) = (v(0.0, half.y, 0.0), v(0.0, -half.y, 0.0))
+    for k in 0..w {
+        let j = (k + 1) % w
+        face(mut m, bottom, points[k], points[j], kit.UP.times(-1.0))
+        face(mut m, top, points[rows.to_u64() * w + k], points[rows.to_u64() * w + j], kit.UP)
+    }
+    m
+}
+
+/// A bevelled, carved block of the given half sizes, centred.
+fn carved(half: kit.Vec3, bevel: f32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let (x, y, z) = (half.x, half.y, half.z)
+    let b = bevel.min(x * 0.5).min(y * 0.5).min(z * 0.5)
+    loft(mut m, [slab(-y, x - b, z - b), slab(-y + b, x, z), slab(y - b, x, z), slab(y, x - b, z - b)], 8, false)
+    m
+}
+
+/// A tapered rod from `a` to `b`.
+fn rod(mut m: kit.Mesh, a: kit.Vec3, b: kit.Vec3, r0: f32, r1: f32, sides: u32, smooth: bool) {
+    let long = a.far_from(b)
+    if long < 0.0001 { return }
+    let part = kit.Mesh.new()
+    lathe(mut part, [(r0, 0.0), (r1, long)], sides, smooth)
+    put(mut m, part, a, along(b.minus(a)), v(1.0, 1.0, 1.0))
+}
+
+/// The turn that points +y along `way`.
+fn along(way: kit.Vec3) -> kit.Turn {
+    let d = way.unit_or(kit.UP)
+    let axis = kit.UP.cross(d)
+    let angle = std.f32.atan2(axis.length(), kit.UP.dot(d))
+    if axis.length() < 0.00001 { return if d.y < 0.0 { kit.turn_about(kit.RIGHT, std.f32.PI) } else { kit.Turn {} } }
+    kit.turn_about(axis.unit(), angle)
+}
+
+/// A spike from `a` to `b`.
+fn spike(mut m: kit.Mesh, a: kit.Vec3, b: kit.Vec3, r: f32) { rod(mut m, a, b, r, r * 0.06, 6, false) }
+
+/// A flat band lying on the ground between two radii, over an arc centred on ahead (-z).
+fn band(inner: f32, outer: f32, half: f32, steps: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    for k in 0..steps {
+        let a = -half + 2.0 * half * k.to_f32() / steps.to_f32()
+        let b = -half + 2.0 * half * (k + 1).to_f32() / steps.to_f32()
+        let (p, q) = (kit.way_of(a, 0.0), kit.way_of(b, 0.0))
+        face4(mut m, p.times(inner), q.times(inner), q.times(outer), p.times(outer), kit.UP)
+    }
+    m
+}
+
+fn about_x(a: f32) -> kit.Turn { kit.turn_about(kit.RIGHT, a) }
+fn about_y(a: f32) -> kit.Turn { kit.turn_about(kit.UP, a) }
+fn about_z(a: f32) -> kit.Turn { kit.turn_about(v(0.0, 0.0, 1.0), a) }
+fn evenly(k: f32) -> kit.Vec3 { v(k, k, k) }

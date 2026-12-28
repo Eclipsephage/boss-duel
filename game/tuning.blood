@@ -1,0 +1,75 @@
+/// Every rule number of the duel: health, speeds, reaches and the lengths of each move in 1/60 s steps.
+namespace game
+
+// Actions, in the order `about` names them.
+const LEFT: u32 = 0
+const RIGHT: u32 = 1
+const AHEAD: u32 = 2
+const BACK: u32 = 3
+const ROLL: u32 = 4
+const STRIKE: u32 = 5
+const RESTART: u32 = 6
+const BEGIN: u32 = 7
+
+// The court.
+const COURT_RADIUS: f32 = 13.0
+const KNIGHT_START: kit.Vec3 = kit.Vec3 { x: 0.0, y: 0.0, z: 6.5 }
+const GOLEM_START: kit.Vec3 = kit.Vec3 { x: 0.0, y: 0.0, z: -3.5 }
+/// How near the knight's middle may come to the golem's.
+const BODY_GAP: f32 = 2.0
+const GOLEM_ROAM: f32 = 9.0
+
+// The knight.
+const KNIGHT_PIPS: u32 = 4
+const RUN_SPEED: f32 = 6.4
+const RUN_GRIP: f32 = 55.0
+const KNIGHT_TURN: f32 = 0.28
+/// A roll lasts 0.4 s and is untouchable for nearly all of it, so a press near the end of a telegraph is forgiven.
+const ROLL_STEPS: u32 = 24
+const ROLL_SAFE_STEPS: u32 = 21
+const ROLL_SPEED: f32 = 11.5
+const ROLL_REST: u32 = 14
+const STRIKE_STEPS: u32 = 22
+/// The step of a strike on which the blade lands.
+const STRIKE_LANDS: u32 = 6
+const STRIKE_REACH: f32 = 3.6
+const STRIKE_LUNGE: f32 = 4.0
+const STRIKE_WALK: f32 = 0.25
+const HURT_STEPS: u32 = 22
+const HURT_SAFE: u32 = 70
+const HURT_PUSH: f32 = 7.0
+
+// The golem.
+const GOLEM_HEALTH: u32 = 20
+const SECOND_PHASE_AT: u32 = 10
+/// Exactly 0.7 s of warning before every blow.
+const TELEGRAPH_STEPS: u32 = 42
+const IMPACT_STEPS: u32 = 14
+const RECOVER_ONE: u32 = 120
+const RECOVER_TWO: u32 = 96
+const STALK_ONE: u32 = 70
+const STALK_TWO: u32 = 40
+const STALK_SPEED_ONE: f32 = 2.6
+const STALK_SPEED_TWO: f32 = 3.6
+const GOLEM_TURN: f32 = 0.07
+const OPENING_STEPS: u32 = 60
+const RAGE_STEPS: u32 = 100
+const RAGE_PUSH: f32 = 9.0
+const ENGAGE_RANGE: f32 = 5.0
+/// Even from afar the golem strikes after this long, so nobody can wait it out.
+const STALK_LIMIT: u32 = 200
+
+// Danger areas.
+const SLAM_RADIUS: f32 = 2.8
+const SLAM_REACH: f32 = 4.2
+const SWEEP_RADIUS: f32 = 5.2
+/// Half the sweep's angle, radians.
+const SWEEP_HALF: f32 = 1.25
+const QUAKE_RADIUS: f32 = 4.6
+/// In the second phase the golem follows a blow with one more before it recovers.
+const CHAIN_TWO: u32 = 2
+
+// Feel.
+const HIT_STOP: u32 = 4
+const HURT_STOP: u32 = 5
+const END_DELAY: u32 = 50
