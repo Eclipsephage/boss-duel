@@ -6,12 +6,17 @@ const S_SWING: u32 = 1
 const S_SLAM: u32 = 2
 const S_WARN: u32 = 3
 const S_CLANK: u32 = 4
+const S_CRIT: u32 = 5
 
 fn heard(g: Play, mut s: kit.Sound) {
     let e = g.show
     s.hold(.Own(S_MUSIC), kit.How { loud: 0.25 })
     s.hold(.Wind, kit.How { loud: 0.12 })
-    if e.just(e.swung) { s.play(.Own(S_SWING), kit.How { loud: 0.5 }) }
+    // The clock stands still while paused, so nothing new is to be heard.
+    if g.paused { return }
+    if e.just(e.swung) { s.play(.Own(S_SWING), kit.How { loud: 0.5, pitch: if g.knight.heavy { 0.7 } else { 1.0 } }) }
+    if e.just(e.crit) { s.play(.Own(S_CRIT), kit.How { loud: 0.8 }) }
+    if e.just(e.tired) { s.play(.Click, kit.How { loud: 0.4, pitch: 0.6 }) }
     if e.just(e.rolled) { s.play(.Jump, kit.How { loud: 0.5, pitch: 0.8 }) }
     if e.just(e.struck) { s.play(.Hit, kit.How { loud: 0.8, pitch: 1.1 }) }
     if e.just(e.clanked) { s.play(.Own(S_CLANK), kit.How { loud: 0.6 }) }

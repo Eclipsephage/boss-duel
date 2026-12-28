@@ -11,6 +11,9 @@ const HAZE: f32 = 220.0
 const EXPOSURE: f32 = 1.3
 
 fn paint(mut p: kit.Picture, g: Play) {
+    // The picture runs on the stage's clock, which stands still while paused.
+    if g.paused { p.between = 1.0 }
+    p.time = g.show.age(CLOCK_START, p.between)
     p.camera = g.show.seen_before.mix(g.show.seen, p.between)
     light_and_air(mut p, g)
     court(mut p, g)

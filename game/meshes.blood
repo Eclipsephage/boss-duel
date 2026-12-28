@@ -49,6 +49,8 @@ const M_FAN: u32 = 41
 const M_FAN_EDGE: u32 = 42
 const M_SHARD: u32 = 43
 const M_SLASH: u32 = 44
+const M_WAVE: u32 = 45
+const M_CRYSTAL: u32 = 46
 
 fn all_meshes(level: u32) -> Vec<kit.Mesh> {
     let fine = if level == 0 { 10u32 } else { 16u32 }
@@ -64,6 +66,7 @@ fn all_meshes(level: u32) -> Vec<kit.Mesh> {
         golem_thigh(), golem_shin(), golem_pelvis(), golem_runes(), golem_eyes(), golem_fist_runes(), golem_core(),
         band(0.96, 1.0, std.f32.PI, 96), hatch_mesh(std.f32.PI, 64),
         hatch_mesh(SWEEP_HALF, 40), fan_edge_mesh(), shard_mesh(), slash_mesh(),
+        wave_mesh(), crystal_mesh(),
     ]
 }
 

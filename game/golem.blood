@@ -5,12 +5,22 @@ namespace game
 enum Mood { Stalk, Windup, Impact, Recover, Rage }
 
 @derive(Copy, Eq, Show)
-enum Attack { Slam, Sweep, Quake }
+enum Attack { Slam, Sweep, Quake, Shockwave }
 
 fn Mood.name(m: Mood) -> str {
     match m { .Stalk => "stalk", .Windup => "windup", .Impact => "impact", .Recover => "recover", .Rage => "rage" }
 }
-fn Attack.name(a: Attack) -> str { match a { .Slam => "slam", .Sweep => "sweep", .Quake => "quake" } }
+fn Attack.name(a: Attack) -> str { match a { .Slam => "slam", .Sweep => "sweep", .Quake => "quake", .Shockwave => "shockwave" } }
+
+/// The travelling ring of a shockwave. It runs on by itself, whatever the golem does next.
+@derive(Copy, Eq, Show)
+struct Wave {
+    live: bool = false
+    from: kit.Vec3 = kit.Vec3 {}
+    radius: f32 = 0.0
+    /// Set once the ring has reached the knight, so each wave counts once.
+    spent: bool = false
+}
 
 @derive(Copy, Eq, Show)
 struct Golem {
@@ -27,6 +37,7 @@ struct Golem {
     /// Where the current blow lands, and which way it faces, fixed when the warning begins.
     mark: kit.Vec3 = kit.Vec3 {}
     aim: f32 = 0.0
+    wave: Wave = Wave {}
 }
 
 fn Golem.new() -> Golem { Golem { at: GOLEM_START } }
@@ -43,16 +54,24 @@ fn pattern(phase: u32, n: u32) -> Attack {
     if phase == 1 {
         match n % 4 { 0 => .Slam, 1 => .Sweep, 2 => .Slam, _ => .Quake }
     } else {
-        match n % 4 { 0 => .Sweep, 1 => .Slam, 2 => .Quake, _ => .Slam }
+        match n % 6 { 0 => .Shockwave, 1 => .Slam, 2 => .Sweep, 3 => .Shockwave, 4 => .Quake, _ => .Slam }
     }
 }
 
 fn Golem.radius(b: Golem) -> f32 {
-    match b.attack { .Slam => SLAM_RADIUS, .Sweep => SWEEP_RADIUS, .Quake => QUAKE_RADIUS }
+    match b.attack { .Slam => SLAM_RADIUS, .Sweep => SWEEP_RADIUS, .Quake => QUAKE_RADIUS, .Shockwave => WAVE_WARN_RADIUS }
+}
+
+/// Whether a place stands behind the golem, where its crystal is.
+fn Golem.behind(b: Golem, at: kit.Vec3) -> bool {
+    let off = at.minus(b.at).level()
+    kit.turn_between(b.yaw + std.f32.PI, kit.yaw_of(off)).abs() <= CRYSTAL_HALF
 }
 
 /// Whether a place lies in the area of the current blow.
 fn Golem.covers(b: Golem, at: kit.Vec3) -> bool {
+    // A shockwave reaches the whole court in time.
+    if b.attack == .Shockwave { return true }
     let off = at.minus(b.mark).level()
     let far = off.length()
     if far > b.radius() { return false }
@@ -75,14 +94,35 @@ fn begin_blow(mut g: Play) {
     g.show.warned = g.show.clock
 }
 
+/// How far a wave runs before it has crossed the whole court.
+fn Wave.reach(w: Wave) -> f32 { (COURT_RADIUS + w.from.level().length() + 1.0).min(WAVE_END) }
+
+fn wave_step(mut g: Play) {
+    let w = g.golem.wave
+    if !w.live { return }
+    w.radius += WAVE_SPEED * kit.STEP
+    let far = g.knight.at.minus(w.from).level().length()
+    let reached = !w.spent && w.radius >= far
+    if reached { w.spent = true }
+    if w.radius >= w.reach() { w.live = false }
+    g.golem.wave = w
+    if !reached { return }
+    // Only a roll carries the knight through; the grace after an earlier hit still protects.
+    if g.knight.untouchable() {
+        if g.knight.act == .Rolling { g.dodges += 1 ; g.show.dodged = g.show.clock }
+    } else { hurt_knight(mut g, w.from) }
+}
+
 fn golem_step(mut g: Play) {
+    wave_step(mut g)
+    if g.state != .Playing { return }
     g.golem.age += 1
     let b = g.golem
     let off = g.knight.at.minus(b.at).level()
     match b.mood {
         .Stalk => {
             let (wait, speed) = if b.phase == 1 { (STALK_ONE, STALK_SPEED_ONE) } else { (STALK_TWO, STALK_SPEED_TWO) }
-            let patience = if b.blows == 0 { OPENING_STEPS } else { wait }
+            let patience = if b.phase == 1 && b.blows == 0 { OPENING_STEPS } else { wait }
             b.yaw = kit.turn_towards(b.yaw, kit.yaw_of(off), GOLEM_TURN)
             if off.length() > BODY_GAP + 0.8 {
                 b.at = inside_court(b.at.plus(off.unit().times(speed * kit.STEP)), GOLEM_ROAM)
@@ -102,7 +142,9 @@ fn golem_step(mut g: Play) {
                 g.show.slam_radius = b.radius()
                 g.show.slam_kind = b.attack
                 g.show.slam_aim = b.aim
-                if b.covers(g.knight.at) {
+                if b.attack == .Shockwave {
+                    g.golem.wave = Wave { live: true, from: b.at, radius: WAVE_START }
+                } else if b.covers(g.knight.at) {
                     if g.knight.untouchable() {
                         if g.knight.act == .Rolling { g.dodges += 1 ; g.show.dodged = g.show.clock }
                     } else { hurt_knight(mut g, b.at) }
@@ -110,7 +152,9 @@ fn golem_step(mut g: Play) {
             }
         }
         .Impact => {
-            if b.age >= IMPACT_STEPS {
+            // The golem waits for its shockwave to reach the knight before it moves on.
+            let waiting = b.attack == .Shockwave && b.wave.live && !b.wave.spent
+            if b.age >= IMPACT_STEPS && !waiting {
                 if b.phase == 2 && b.chained + 1 < CHAIN_TWO {
                     g.golem.chained += 1
                     begin_blow(mut g)

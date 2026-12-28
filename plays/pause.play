@@ -1,0 +1,44 @@
+# The pause menu freezes the duel, resumes, restarts and quits to a fresh title screen.
+seed 7
+tap begin
+expect state = playing
+wait 30
+tap pause
+expect paused = true
+expect ticks = 31
+hold ahead+strike 60
+expect ticks = 31
+expect knight.z = 6.5
+tap begin
+expect paused = false
+tap heavy
+expect heavy = true
+expect stamina = 55
+wait 45
+tap heavy
+expect stamina = 10
+wait 45
+tap heavy
+expect heavy = false
+expect stamina = 10
+tap pause
+expect paused = true
+tap pause
+expect paused = false
+tap pause
+tap restart
+expect paused = false
+expect state = playing
+expect stamina = 100
+expect ticks <= 1
+wait 20
+tap pause
+tap quit
+expect state = menu
+expect paused = false
+expect ticks = 0
+expect golem_health = 32
+hold quit 10
+expect state = menu
+tap begin
+expect state = playing

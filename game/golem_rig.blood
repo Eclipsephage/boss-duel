@@ -42,6 +42,13 @@ fn draw_golem(mut p: kit.Picture, g: Play) {
     p.add(kit.Thing { shape: .Own(M_G_CORE), at: core.at, turn: about_y(t * 1.5).then(core.turn), size: evenly(GOLEM_SCALE * (1.0 + 0.3 * warn + 0.2 * open)), color: rune, glow: burn + 0.3, casts: false })
     p.lamp(core.at.plus(core.turn.apply(kit.AHEAD)), rune, 7.0, 1.0 + warn)
 
+    // The weak crystal on the back keeps its own colour, so it reads apart from the runes.
+    let crit = (1.0 - g.show.age(g.show.crit, p.between) / 0.3).max(0.0)
+    let gem = hue(CRYSTAL).mix(hue(FLASH), crit).mix(hue(BASALT_DARK), fallen)
+    let back = torso.next(v(0.0, 1.4, 0.95), kit.Turn {})
+    back.wear(mut p, M_CRYSTAL, gem, .Plain, 0.2, 0.15, (0.55 + 0.5 * open + 0.15 * (t * 4.0).sin() + crit) * (1.0 - fallen))
+    p.lamp(back.place(v(0.0, 0.0, 1.4)), gem, 6.0, (0.8 + open + crit) * (1.0 - fallen))
+
     let head = torso.next(v(0.0, 2.15, -0.3), about_x(-lean * 0.5 - 0.2 * crouch))
     head.size = GOLEM_SCALE * 1.25
     rock(head, mut p, M_G_HEAD, light, flash)

@@ -109,6 +109,19 @@ fn golem_runes() -> kit.Mesh {
     m
 }
 
+/// The cluster of crystals that juts from the golem's back (+z).
+fn crystal_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    // One six-sided prism with a pointed tip, rooted at its foot.
+    let prism = kit.Mesh.new()
+    loft(mut prism, [ring(-0.2, 0.16, 0.16), ring(0.0, 0.2, 0.2), ring(0.7, 0.2, 0.2), ring(1.0, 0.01, 0.01)], 6, false)
+    for (x, y, long, wide) in [(0.0f32, 0.05f32, 1.3f32, 1.5f32), (0.4, 0.35, 0.95, 1.0), (-0.4, 0.3, 0.9, 1.0), (0.35, -0.35, 0.8, 0.9), (-0.35, -0.3, 0.85, 0.9), (0.0, 0.5, 0.75, 0.8)] {
+        let way = v(x * 1.5, y * 1.5 + 0.25, 1.0).unit()
+        put(mut m, prism, v(x * 0.6, y * 0.6, -0.1), along(way), v(wide, long, wide))
+    }
+    m
+}
+
 fn golem_core() -> kit.Mesh {
     let m = kit.Mesh.new()
     put(mut m, shard_mesh(), v(0.0, 0.0, 0.0), kit.Turn {}, v(1.3, 0.7, 1.0))

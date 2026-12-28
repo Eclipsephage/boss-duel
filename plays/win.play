@@ -19,108 +19,44 @@ hold ahead 1
 hold ahead+roll 1
 hold ahead 1
 wait 2
-hold left+ahead 29
-hold left 6
-hold left+ahead 6
-hold left 6
-hold left+ahead 1
+hold left+ahead 14
+hold ahead 29
+hold left+ahead 21
+hold left+back 15
+hold heavy 1
+wait 48
 hold strike 1
-wait 26
-hold strike 1
-wait 26
-hold strike 1
-wait 26
-hold strike 1
-wait 116
-hold right+ahead+roll 1
-hold ahead 1
-hold ahead+roll 1
-hold ahead 1
-hold ahead+roll 1
-hold ahead 1
-hold ahead+roll 1
-hold ahead 1
-hold ahead+roll 1
-hold ahead 1
-hold ahead+roll 1
-hold ahead 1
-hold ahead+roll 1
-hold ahead 1
-hold ahead+roll 1
-hold ahead 1
-hold left 4
-hold left+back 28
-hold left 5
-hold left+back 4
-hold left 3
-hold left+back 3
-hold left 4
-hold left+back 1
-hold strike 1
-wait 26
-hold strike 1
-wait 26
-hold strike 1
-wait 26
-hold strike 1
-wait 112
+wait 113
 hold left+ahead+roll 1
-hold left+back 1
-hold left+back+roll 1
-hold left+back 1
-hold left+back+roll 1
-hold left+back 1
-hold left+back+roll 1
-hold left+back 1
-hold left+back+roll 1
-hold left+back 1
-hold left+back+roll 1
-hold left+back 1
-hold left+back+roll 1
-hold left+back 1
-wait 4
-hold back 16
+hold left+ahead 1
+hold left+ahead+roll 1
+hold left+ahead 1
+hold left+ahead+roll 1
+hold left+ahead 1
+hold left+ahead+roll 1
+hold left 1
+hold left+roll 1
+hold left 1
+hold left+roll 1
+hold left 1
+hold left+roll 1
+hold left 1
+hold left+roll 1
+hold left 1
+wait 2
+hold back 15
 hold right+back 8
-hold back 6
-hold right+back 6
-hold back 1
-hold strike 1
-wait 26
-hold strike 1
-wait 175
-hold left+roll 1
-hold back 1
-hold back+roll 1
-hold back 1
-hold back+roll 1
-hold back 1
-hold back+roll 1
-hold back 1
-hold back+roll 1
-hold back 1
-hold back+roll 1
-hold back 1
-hold back+roll 1
-hold back 1
-wait 2
-hold right+back 14
-wait 42
-hold right 5
-hold right+back 4
-hold right 4
+hold back 5
 hold right+back 5
-hold right 6
-hold right+back 6
-hold right 6
-hold right+back 4
+hold back 4
+hold heavy 1
+wait 48
 hold strike 1
 wait 26
 hold strike 1
 wait 26
 hold strike 1
-wait 26
-hold strike 1
-wait 66
+wait 107
 hold left+back+roll 1
 hold right+back 1
 hold right+back+roll 1
@@ -135,62 +71,41 @@ hold right+back+roll 1
 hold right+back 1
 hold right+back+roll 1
 hold right+back 1
-wait 2
-hold right 3
-hold right+ahead 11
-wait 42
-hold right+ahead 16
-hold right 5
-hold right+ahead 4
-hold right 3
-hold right+ahead 2
-hold right 1
-hold right+ahead 1
-hold right 2
-hold right+ahead 1
-hold strike 1
-wait 26
-hold strike 1
-wait 26
-hold strike 1
-wait 26
-hold strike 1
-wait 71
-hold right+back+roll 1
-hold right+ahead 1
-hold right+ahead+roll 1
-hold right+ahead 1
-hold right+ahead+roll 1
-hold right+ahead 1
-hold right+ahead+roll 1
-hold right+ahead 1
-hold right+ahead+roll 1
-hold right+ahead 1
-hold right+ahead+roll 1
-hold right+ahead 1
-hold right+ahead+roll 1
-hold right+ahead 1
 wait 4
-hold ahead 12
+hold right 16
+hold right+ahead 8
+hold right 6
+hold right+ahead 6
+hold heavy 1
+wait 48
+hold strike 1
 wait 26
+hold strike 1
+wait 26
+hold strike 1
+wait 191
 hold right+roll 1
-hold right+ahead 1
-hold right+ahead+roll 1
-hold right+ahead 1
-hold right+ahead+roll 1
-hold right+ahead 1
-wait 10
-hold left+ahead 48
-hold left 5
-hold left+ahead 5
-hold left 6
-hold left+ahead 5
-hold strike 1
-wait 26
-hold strike 1
-wait 87
+wait 39
 hold ahead+roll 1
-hold left 1
+hold ahead 1
+hold ahead+roll 1
+hold ahead 1
+hold ahead+roll 1
+hold ahead 1
+hold ahead+roll 1
+hold left+ahead 1
+wait 22
+hold left+back 10
+hold strike 1
+wait 30
+hold strike 1
+wait 30
+hold strike 1
+wait 30
+hold strike 1
+wait 90
+hold left+ahead+roll 1
+hold left+ahead 1
 hold left+roll 1
 hold left 1
 hold left+roll 1
@@ -203,19 +118,71 @@ hold left+roll 1
 hold left 1
 hold left+roll 1
 hold left 1
-wait 4
-hold left+back 12
-wait 42
+hold left+roll 1
+hold left 1
+hold back 7
+hold right+back 7
+wait 57
+hold right+back+roll 1
+wait 3
+hold back 13
+wait 8
+hold right+back 11
+hold back 15
+hold strike 1
+wait 30
+hold strike 1
+wait 30
+hold strike 1
+wait 68
+hold right+roll 1
+hold right 1
+hold right+roll 1
+hold right 1
+hold right+roll 1
+hold right 1
+hold right+roll 1
+hold right 1
+hold right+roll 1
+hold right 1
+hold right+roll 1
+hold right 1
+hold right+roll 1
+wait 3
+hold left 14
+wait 26
+hold ahead+roll 1
+hold ahead 1
+hold ahead+roll 1
+hold ahead 1
+hold ahead+roll 1
+wait 11
+hold left 2
+hold left+back 55
+hold left 6
 hold left+back 6
-hold back 5
-hold left+back 6
-hold back 5
 hold strike 1
 wait 26
+hold strike 1
+wait 103
+hold left+roll 1
+wait 39
+hold back+roll 1
+hold back 1
+hold back+roll 1
+hold back 1
+hold right+back+roll 1
+hold right+back 1
+hold right+back+roll 1
+hold right+back 1
+wait 21
+hold right+ahead 13
 hold strike 1
 wait 6
 expect state = won
 expect pips = 4
 expect phase = 2
+expect crits >= 1
+expect sound.crit >= 1
 wait 3s
 expect state = won

@@ -28,6 +28,8 @@ const EMBER: u32 = 0xFF5A1A
 // Warnings and feedback.
 const DANGER: u32 = 0xFF3B14
 const OPENING: u32 = 0x6FD8FF
+const CRYSTAL: u32 = 0xD46BFF
+const STAMINA: u32 = 0x7FCB6A
 const FLASH: u32 = 0xFFE2B0
 const DUST: u32 = 0xC9A47E
 

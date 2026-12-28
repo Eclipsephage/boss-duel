@@ -1,10 +1,16 @@
-/// The game's own player: it rolls out of each warning and strikes while the golem recovers.
+/// The game's own player: it rolls out of each warning, through each shockwave, and strikes while the golem recovers.
 /// `orc play --auto` records it as the winning play.
 namespace game
 
 const PILOT_ROLL_AT: u32 = 16
 const PILOT_WAIT_RANGE: f32 = 3.4
 const PILOT_STRIKE_RANGE: f32 = 2.9
+/// How far ahead of the shockwave the pilot rolls into it.
+const PILOT_WAVE_LEAD: f32 = 1.6
+/// Stamina kept back for the two rolls of a second-phase chain.
+const PILOT_RESERVE: f32 = 40.0
+/// Steps of recovery the pilot spends circling toward the crystal.
+const PILOT_CIRCLE: u32 = 50
 
 /// The keys that move most nearly along `way`, seen from the camera.
 fn keys_toward(g: Play, way: kit.Vec3) -> u32 {
@@ -24,11 +30,17 @@ fn tap(g: Play, action: u32) -> u32 {
 fn pilot(g: Play) -> u32 {
     if g.state == .Menu { return kit.holding([BEGIN]) }
     if g.state != .Playing { return 0 }
+    if g.paused { return tap(g, BEGIN) }
     let (k, b) = (g.knight, g.golem)
     let to = b.at.minus(k.at).level()
     let far = to.length()
+    if b.wave.live && !b.wave.spent {
+        let gap = k.at.minus(b.wave.from).level().length() - b.wave.radius
+        if gap <= PILOT_WAVE_LEAD && k.roll_rest == 0 && k.act != .Rolling { return keys_toward(g, to) | tap(g, ROLL) }
+        return 0
+    }
     if b.mood == .Windup {
-        if !b.covers(k.at) { return 0 }
+        if b.attack == .Shockwave || !b.covers(k.at) { return 0 }
         // Sideways out of a slam or sweep, straight back from a quake; into the court if the rim is near.
         let out = k.at.minus(b.mark).level().unit_or(to.times(-1.0).unit_or(kit.AHEAD))
         let escape = if b.attack == .Quake { out } else { out.turned(std.f32.PI * 0.5) }
@@ -38,8 +50,22 @@ fn pilot(g: Play) -> u32 {
         return 0
     }
     if b.mood == .Recover {
+        // Every other recovery the pilot tries to reach the crystal on the golem's back.
+        let back = b.at.minus(kit.way_of(b.yaw, 0.0).times(BODY_GAP + 0.4))
+        if b.blows % 4 < 2 && b.age < PILOT_CIRCLE && !b.behind(k.at) && k.act == .Free {
+            let out = to.times(-1.0).unit_or(kit.AHEAD)
+            let side = out.turned(std.f32.PI * 0.5)
+            let toward = back.minus(k.at).level()
+            let around = if side.dot(toward) >= 0.0 { side } else { side.times(-1.0) }
+            return keys_toward(g, around.plus(toward.unit_or(around).times(0.5)))
+        }
         if far > PILOT_STRIKE_RANGE { return keys_toward(g, to) }
-        if k.act == .Free { return tap(g, STRIKE) }
+        if k.act == .Free {
+            let left = if b.age < b.recover_steps() { b.recover_steps() - b.age } else { 0 }
+            let reserve = if b.phase == 1 { 0.0f32 } else { PILOT_RESERVE }
+            if left > HEAVY_LANDS + 2 && k.can_afford(HEAVY_COST + reserve) { return tap(g, HEAVY) }
+            return tap(g, STRIKE)
+        }
         return 0
     }
     if far > PILOT_WAIT_RANGE { return keys_toward(g, to) }

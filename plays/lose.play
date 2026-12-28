@@ -8,6 +8,6 @@ until mood = windup within 5s
 expect warning >= 41
 until state = lost within 60s
 expect pips = 0
-expect golem_health = 20
+expect golem_health = 32
 wait 2s
 expect state = lost

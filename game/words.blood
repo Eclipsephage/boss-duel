@@ -9,7 +9,7 @@ fn words(mut w: kit.Words, g: Play) {
     let t = g.show.clock.to_f32() * kit.STEP
     match g.state {
         .Menu => title_screen(mut w, t)
-        .Playing => battle_hud(mut w, g, t)
+        .Playing => if g.paused { pause_screen(mut w, t) } else { battle_hud(mut w, g, t) }
         .Won => end_screen(mut w, g, t, true)
         .Lost => end_screen(mut w, g, t, false)
     }
@@ -19,19 +19,31 @@ fn pulse(t: f32) -> f32 { 0.85 + 0.15 * (t * 3.0).sin() }
 
 fn title_screen(mut w: kit.Words, t: f32) {
     let (ink, paper, gilt) = (hue(INK), hue(PARCHMENT), hue(GILT))
-    w.box(.Left, PANEL_X, 0.0, PANEL_W, 84.0, 3.0, ink.faded(0.78))
-    w.box(.Left, PANEL_X, 0.0, 1.0, 84.0, 0.5, gilt)
-    w.text(.Left, TEXT_X, -32.0, 10.0, gilt, "DUSK")
-    w.text(.Left, TEXT_X, -21.0, 10.0, gilt, "WARDEN")
-    w.box(.Left, TEXT_X, -14.0, 54.0, 0.5, 0.2, gilt.faded(0.7))
-    w.text(.Left, TEXT_X, -8.5, 4.4, paper, "Break the basalt golem")
-    w.text(.Left, TEXT_X, -3.0, 4.4, paper, "across its two phases.")
-    w.text(.Left, TEXT_X, 3.5, 4.0, paper.faded(0.8), "Roll clear of red rings.")
-    w.text(.Left, TEXT_X, 8.5, 4.0, paper.faded(0.8), "Strike on blue runes.")
-    w.text(.Left, TEXT_X, 15.5, 4.0, gilt, "WASD move   Mouse look")
-    w.text(.Left, TEXT_X, 21.0, 4.0, gilt, "Space roll  Click strike")
-    w.text(.Left, TEXT_X, 26.5, 4.0, gilt, "R restart")
-    w.text(.Left, TEXT_X, 35.0, 5.0, paper.faded(pulse(t)), "Press Enter to begin")
+    w.box(.Left, PANEL_X, 0.0, PANEL_W, 92.0, 3.0, ink.faded(0.78))
+    w.box(.Left, PANEL_X, 0.0, 1.0, 92.0, 0.5, gilt)
+    w.text(.Left, TEXT_X, -37.0, 9.0, gilt, "DUSK")
+    w.text(.Left, TEXT_X, -27.0, 9.0, gilt, "WARDEN")
+    w.box(.Left, TEXT_X, -21.0, 54.0, 0.5, 0.2, gilt.faded(0.7))
+    w.text(.Left, TEXT_X, -16.0, 4.4, paper, "Break the basalt golem")
+    w.text(.Left, TEXT_X, -10.5, 4.4, paper, "across its two phases.")
+    w.text(.Left, TEXT_X, -4.5, 4.0, paper.faded(0.8), "Roll clear of red rings.")
+    w.text(.Left, TEXT_X, 0.5, 4.0, paper.faded(0.8), "Strike on blue runes.")
+    w.text(.Left, TEXT_X, 5.5, 4.0, hue(CRYSTAL), "Back crystal: double damage.")
+    w.text(.Left, TEXT_X, 12.5, 4.0, gilt, "WASD move   Mouse look")
+    w.text(.Left, TEXT_X, 17.5, 4.0, gilt, "Space roll  Click strike")
+    w.text(.Left, TEXT_X, 22.5, 4.0, gilt, "Right click heavy strike")
+    w.text(.Left, TEXT_X, 27.5, 4.0, gilt, "R restart  Esc/P menu")
+    w.text(.Left, TEXT_X, 37.0, 5.0, paper.faded(pulse(t)), "Press Enter to begin")
+}
+
+fn pause_screen(mut w: kit.Words, t: f32) {
+    let (ink, paper, gilt) = (hue(INK), hue(PARCHMENT), hue(GILT))
+    w.box(.Middle, 0.0, 0.0, 60.0, 46.0, 3.0, ink.faded(0.85))
+    w.text(.Middle, 0.0, -14.0, 8.0, gilt, "PAUSED")
+    w.box(.Middle, 0.0, -8.0, 44.0, 0.5, 0.2, gilt.faded(0.7))
+    w.text(.Middle, 0.0, -1.0, 4.6, paper.faded(pulse(t)), "Enter / Esc   Resume")
+    w.text(.Middle, 0.0, 6.0, 4.6, paper, "R   Restart")
+    w.text(.Middle, 0.0, 13.0, 4.6, hue(BLOOD_RED), "Q   Quit to title")
 }
 
 fn battle_hud(mut w: kit.Words, g: Play, t: f32) {
@@ -51,12 +63,21 @@ fn battle_hud(mut w: kit.Words, g: Play, t: f32) {
         w.box(.BottomLeft, 6.0 + n.to_f32() * 7.5, 6.0, 5.5, 5.0, 1.5, if full { hue(BLOOD_RED) } else { paper.faded(0.2) })
     }
 
+    // Stamina sits above the pips and flashes when an action is refused.
+    let tired = 1.0 - soft(0.0, 24.0, g.show.since(g.show.tired).to_f32())
+    w.box(.BottomLeft, 3.0, 15.0, 34.0, 5.0, 1.5, ink.mix(hue(BLOOD_RED), tired * 0.6).faded(0.7))
+    w.bar(.BottomLeft, 5.0, 16.5, 30.0, 2.0, g.knight.stamina / STAMINA_MAX, hue(STAMINA).mix(hue(BLOOD_RED), tired))
+
     let hurt = g.show.since(g.show.hurt).to_f32()
     if hurt < 20.0 { w.box(.BottomLeft, 3.0, 3.0, 34.0, 11.0, 2.0, hue(BLOOD_RED).faded(0.4 * (1.0 - hurt / 20.0))) }
 
     if b.mood == .Rage {
         w.box(.Top, 0.0, 20.0, 60.0, 10.0, 2.0, ink.faded(0.7))
         w.text(.Top, 0.0, 22.5, 5.0, hue(EMBER), "THE WARDEN RAGES")
+    } else if (b.attack == .Shockwave && b.mood == .Windup) || (b.wave.live && !b.wave.spent) {
+        hint(mut w, "Roll through the shockwave", hue(EMBER), 1.0)
+    } else if g.show.since(g.show.crit) < 40 {
+        hint(mut w, "CRYSTAL HIT x2", hue(CRYSTAL), 1.0)
     } else if b.mood == .Recover {
         hint(mut w, "STRIKE NOW", hue(OPENING), pulse(t))
     } else if g.show.since(g.show.clanked) < 50 {

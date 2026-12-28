@@ -10,6 +10,9 @@ const ROLL: u32 = 4
 const STRIKE: u32 = 5
 const RESTART: u32 = 6
 const BEGIN: u32 = 7
+const HEAVY: u32 = 8
+const PAUSE: u32 = 9
+const QUIT: u32 = 10
 
 // The court.
 const COURT_RADIUS: f32 = 13.0
@@ -35,13 +38,29 @@ const STRIKE_LANDS: u32 = 6
 const STRIKE_REACH: f32 = 3.6
 const STRIKE_LUNGE: f32 = 4.0
 const STRIKE_WALK: f32 = 0.25
+const LIGHT_DAMAGE: u32 = 1
+const HEAVY_STEPS: u32 = 40
+const HEAVY_LANDS: u32 = 16
+const HEAVY_DAMAGE: u32 = 3
+/// Strikes from behind the golem hit its crystal for this many times the damage.
+const CRYSTAL_FACTOR: u32 = 2
+/// How far round from straight behind still counts as the back, radians.
+const CRYSTAL_HALF: f32 = 1.0
+
+// Stamina.
+const STAMINA_MAX: f32 = 100.0
+const ROLL_COST: f32 = 30.0
+const HEAVY_COST: f32 = 45.0
+const STAMINA_DELAY: u32 = 30
+const STAMINA_REFILL: f32 = 40.0
+
 const HURT_STEPS: u32 = 22
 const HURT_SAFE: u32 = 70
 const HURT_PUSH: f32 = 7.0
 
 // The golem.
-const GOLEM_HEALTH: u32 = 20
-const SECOND_PHASE_AT: u32 = 10
+const GOLEM_HEALTH: u32 = 32
+const SECOND_PHASE_AT: u32 = 16
 /// Exactly 0.7 s of warning before every blow.
 const TELEGRAPH_STEPS: u32 = 42
 const IMPACT_STEPS: u32 = 14
@@ -66,6 +85,11 @@ const SWEEP_RADIUS: f32 = 5.2
 /// Half the sweep's angle, radians.
 const SWEEP_HALF: f32 = 1.25
 const QUAKE_RADIUS: f32 = 4.6
+/// The shockwave starts at the golem's feet and runs out past the far rim.
+const WAVE_START: f32 = 1.5
+const WAVE_SPEED: f32 = 11.0
+const WAVE_END: f32 = 24.0
+const WAVE_WARN_RADIUS: f32 = 3.0
 /// In the second phase the golem follows a blow with one more before it recovers.
 const CHAIN_TWO: u32 = 2
 

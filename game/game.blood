@@ -1,6 +1,6 @@
 /// Dusk Warden: a third-person duel between a cobalt knight and a basalt golem.
 /// This file holds the rules and the `kit.Game` wiring. Every blow of the golem follows a fixed pattern, so no chance
-/// decides the fight. `knight.blood` and `golem.blood` move the two fighters; `picture.blood` draws them.
+/// decides the fight. `knight.blood` and `golem.blood` move the two fighters; `scene.blood` draws them.
 namespace game
 
 pub struct Play {
@@ -15,6 +15,8 @@ pub struct Play {
     stop: u32 = 0
     dodges: u32 = 0
     hits: u32 = 0
+    crits: u32 = 0
+    paused: bool = false
     held: u32 = 0
     /// The orbit of the camera, which also decides where W leads.
     eye_yaw: f32 = 0.0
@@ -35,6 +37,7 @@ impl kit.Game for Play {
             .sound("slam", kit.Tone { like: .Break, pitch: 0.9, long: 1.3, body: 0.4, bright: 0.7 })
             .sound("warn", kit.Tone { like: .Boost, pitch: 0.6, long: 1.1 })
             .sound("clank", kit.Tone { like: .Click, pitch: 1.8, long: 1.6, bright: 1.0 })
+            .sound("crit", kit.Tone { like: .Pass, pitch: 1.5, bright: 0.9 })
             .action("left", ["KeyA", "ArrowLeft"])
             .action("right", ["KeyD", "ArrowRight"])
             .action("ahead", ["KeyW", "ArrowUp"])
@@ -43,6 +46,10 @@ impl kit.Game for Play {
             .action("strike", ["Mouse0"])
             .action("restart", ["KeyR"])
             .action("begin", ["Enter"])
+            .action("heavy", ["Mouse2"])
+            // While the mouse is captured the browser keeps the first Escape for itself, so P opens the menu too.
+            .action("pause", ["Escape", "KeyP"])
+            .action("quit", ["KeyQ"])
     }
 
     fn meshes(level: u32) -> Vec<kit.Mesh> { all_meshes(level) }
@@ -50,6 +57,36 @@ impl kit.Game for Play {
 
     fn step(mut g: Self, i: kit.Input, mut s: kit.Sound) {
         g.held = i.now.held
+        if g.paused {
+            if i.pressed(QUIT) {
+                let title = fresh(g.seed, g.detail)
+                title.held = i.now.held
+                title.show.take_over(g.show)
+                title.show.began = 0
+                g = title
+                look(mut g)
+                s.play(.Click, kit.How { loud: 0.7 })
+                heard(g, mut s)
+                return
+            }
+            if i.pressed(PAUSE) || i.pressed(BEGIN) {
+                g.paused = false
+                g.show.clock += 1
+                s.play(.Click, kit.How { loud: 0.6 })
+                heard(g, mut s)
+                return
+            }
+            if !i.pressed(RESTART) { heard(g, mut s) ; return }
+        } else if g.state == .Playing && i.pressed(PAUSE) {
+            g.paused = true
+            // Hold the picture still between steps.
+            g.show.knight_was = g.show.knight
+            g.show.golem_was = g.show.golem
+            g.show.seen_before = g.show.seen
+            s.play(.Click, kit.How { loud: 0.6 })
+            heard(g, mut s)
+            return
+        }
         if i.pressed(RESTART) {
             let next = fresh(g.seed, g.detail)
             next.state = .Playing
@@ -63,7 +100,8 @@ impl kit.Game for Play {
         }
         if g.state == .Menu {
             // The key that begins the duel is not also a roll or a strike.
-            if i.now.held != 0 {
+            let menu_keys = kit.holding([PAUSE, QUIT])
+            if i.now.held & ~menu_keys != 0 {
                 g.state = .Playing
                 g.show.began = g.show.clock
                 s.play(.Click, kit.How { loud: 0.7 })
@@ -92,6 +130,11 @@ impl kit.Game for Play {
         n.flag("in_danger", g.golem.threatens(g.knight.at))
         n.count("dodges", g.dodges.to_i64())
         n.count("hits", g.hits.to_i64())
+        n.count("crits", g.crits.to_i64())
+        n.number("stamina", g.knight.stamina)
+        n.flag("heavy", g.knight.act == .Striking && g.knight.heavy)
+        n.number("wave", if g.golem.wave.live { g.golem.wave.radius } else { 0.0 })
+        n.flag("paused", g.paused)
         n.count("ticks", g.ticks.to_i64())
         n.number("eye_yaw", g.eye_yaw)
     }

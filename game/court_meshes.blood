@@ -203,6 +203,20 @@ fn hatch_mesh(half: f32, steps: u32) -> kit.Mesh {
     m
 }
 
+/// A low, jagged ring wall of radius 1, seen from both sides.
+fn wave_mesh() -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let steps = 128u32
+    for k in 0..steps {
+        let (a, b) = (kit.way_of(k.to_f32() * std.f32.TAU / steps.to_f32(), 0.0), kit.way_of((k + 1).to_f32() * std.f32.TAU / steps.to_f32(), 0.0))
+        let (ha, hb) = (0.35 + 0.12 * wobble(k.to_f32(), 3.0), 0.35 + 0.12 * wobble(((k + 1) % steps).to_f32(), 3.0))
+        let (ta, tb) = (a.plus(kit.UP.times(ha)), b.plus(kit.UP.times(hb)))
+        face4(mut m, a, b, tb, ta, a)
+        face4(mut m, a, b, tb, ta, a.times(-1.0))
+    }
+    m
+}
+
 fn fan_edge_mesh() -> kit.Mesh {
     let m = band(0.96, 1.0, SWEEP_HALF, 40)
     for s in [-1.0f32, 1.0] {

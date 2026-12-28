@@ -6,7 +6,7 @@ wait 2s
 tap restart
 expect state = playing
 expect pips = 4
-expect golem_health = 20
+expect golem_health = 32
 expect phase = 1
 expect knight.z = 6.5
 hold ahead 30 look 45 0

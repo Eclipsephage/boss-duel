@@ -13,16 +13,22 @@ You play a cobalt knight fighting a towering basalt golem in a circular ruined a
 | Enter | Begin the duel |
 | W A S D | Move |
 | Mouse | Orbit the camera |
-| Space | Dodge-roll |
-| Left click | Strike |
+| Space | Dodge-roll (30 stamina) |
+| Left click | Light strike (1 damage) |
+| Right click | Heavy strike (3 damage, 45 stamina) |
 | R | Restart |
+| Esc or P | Open the pause menu |
 | M | Mute or unmute |
+
+In the pause menu, Enter or Esc resumes, R restarts and Q quits to the title screen. While the mouse is captured, the browser uses the first Esc to release it, so press Esc again or use P.
 
 The first click in the game window captures the mouse.
 
 - Every golem attack is announced by a red danger ring that lasts 0.7 seconds. Roll out of it or through it.
 - The golem can only be hurt during its recovery, when its runes turn blue. At other times your blade glances off.
-- At half health the golem enters its second phase and chains two attacks together.
+- Strike from behind during recovery to hit the crystal on the golem's back for double damage.
+- Stamina refills after a short pause. The bar flashes when you don't have enough for a roll or heavy strike.
+- At half health the golem enters its second phase and chains two attacks together. It also sends out a low shockwave ring that crosses the whole court, so roll through it as it reaches you.
 - Win by draining the golem's health bar. You lose when all four health pips are gone.
 
 ## Running it
@@ -70,7 +76,7 @@ The game runs in fixed 1/60-second steps, and the golem follows a fixed attack p
 | `game/scene.blood`, `game/*_rig.blood`, `game/effects.blood` | Lighting, posing and effects |
 | `game/stage.blood` | Camera and animation state |
 | `game/words.blood`, `game/sounds.blood` | Screens, HUD and audio |
-| `plays/` | Recorded win, lose and restart scripts |
+| `plays/` | Recorded win, lose, restart and pause scripts |
 | `engine/` | The vendored ORC BLOOD engine |
 
 `AGENTS.md` has the rules for working on this project with a coding agent.

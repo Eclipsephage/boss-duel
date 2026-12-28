@@ -14,8 +14,7 @@ fn Joint.wear(j: Joint, mut p: kit.Picture, n: u32, color: kit.Color, stuff: kit
 const KNIGHT_SCALE: f32 = 1.15
 
 /// How far through a swing the blade is: -1 drawn back, 1 followed through.
-fn swing_of(age: f32) -> f32 {
-    let land = STRIKE_LANDS.to_f32()
+fn swing_of(age: f32, land: f32) -> f32 {
     if age < land - 2.0 { -soft(0.0, land - 2.0, age) } else { between(-1.0, 1.0, soft(land - 2.0, land + 3.0, age)) }
 }
 
@@ -55,7 +54,9 @@ fn draw_knight(mut p: kit.Picture, g: Play) {
 
     let run = q.run * (1.0 - tuck)
     let stride = q.stride.sin() * run
-    let swing = if striking { swing_of(age) } else { 0.0 }
+    let land = k.lands().to_f32()
+    let swing = if striking { swing_of(age, land) } else { 0.0 }
+    let weight = if k.heavy { 1.4f32 } else { 1.0 }
     let side = if k.swings % 2 == 0 { 1.0f32 } else { -1.0 }
     let lean = -0.18 * run - 0.5 * tuck + 0.3 * flash - if striking { 0.15f32 } else { 0.0 }
     let bob = (q.stride * 2.0).sin().abs() * 0.05 * run + 0.01 * (t * 2.0).sin()
@@ -86,8 +87,9 @@ fn draw_knight(mut p: kit.Picture, g: Play) {
         shoulder.wear(mut p, M_PAULDRON, plate, .Metal, 0.6, 0.35, glow)
         if s > 0.0 {
             let cheer = if g.state == .Won { soft(0.3, 0.9, over) } else { 0.0 }
-            let raise = if striking { 1.3f32 } else { between(0.3 - 0.4 * stride, 2.9, cheer) }
-            let across = if striking { swing * side * 1.2 } else { 0.0 }
+            // A heavy strike comes down from overhead.
+            let raise = if striking && k.heavy { between(2.8, 0.7, swing * 0.5 + 0.5) } else if striking { 1.3f32 } else { between(0.3 - 0.4 * stride, 2.9, cheer) }
+            let across = if striking && !k.heavy { swing * side * 1.2 } else { 0.0 }
             let arm = shoulder.next(kit.Vec3 {}, about_x(raise).then(about_y(across)).then(about_z(-0.4 * cheer)))
             arm.wear(mut p, M_ARM, plate, .Metal, 0.5, 0.4, glow)
             let fore = arm.next(v(0.0, -K_UPPER, 0.0), about_x(if striking { 0.2f32 } else { between(0.8, 0.1, cheer) }))
@@ -105,10 +107,11 @@ fn draw_knight(mut p: kit.Picture, g: Play) {
         }
     }
 
-    if striking && age > STRIKE_LANDS.to_f32() - 2.0 && age < STRIKE_LANDS.to_f32() + 8.0 {
-        let fade = 1.0 - soft(STRIKE_LANDS.to_f32() + 2.0, STRIKE_LANDS.to_f32() + 8.0, age)
-        let turn = about_z(side * 0.35).then(about_y(q.yaw + swing * side * 0.5))
-        p.add(kit.Thing { shape: .Own(M_SLASH), at: q.at.plus(kit.UP.times(1.2)), turn, size: evenly(1.7), color: hue(BLADE_GLOW), glow: 1.8 * fade, casts: false })
+    if striking && age > land - 2.0 && age < land + 8.0 {
+        let fade = 1.0 - soft(land + 2.0, land + 8.0, age)
+        let tilt = if k.heavy { 1.4f32 } else { side * 0.35 }
+        let turn = about_z(tilt).then(about_y(q.yaw + if k.heavy { 0.0f32 } else { swing * side * 0.5 }))
+        p.add(kit.Thing { shape: .Own(M_SLASH), at: q.at.plus(kit.UP.times(1.2)), turn, size: evenly(1.7 * weight), color: hue(BLADE_GLOW), glow: 1.8 * fade, casts: false })
         let arc: Vec<kit.Vec3> = []
         for n in 0..10u32 {
             let a = q.yaw + (swing - n.to_f32() * 0.12) * side * 1.3

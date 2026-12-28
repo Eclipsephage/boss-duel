@@ -1,4 +1,4 @@
-/// The knight's rules: running, dodge-rolling, striking and being hurt.
+/// The knight's rules: running, dodge-rolling, light and heavy strikes, stamina and being hurt.
 namespace game
 
 @derive(Copy, Eq, Show)
@@ -18,6 +18,10 @@ struct Knight {
     safe: u32 = 0
     /// Alternates the side of each swing.
     swings: u32 = 0
+    heavy: bool = false
+    stamina: f32 = STAMINA_MAX
+    /// Steps before stamina begins to refill.
+    winded: u32 = 0
 }
 
 fn Knight.new() -> Knight { Knight { at: KNIGHT_START } }
@@ -28,6 +32,17 @@ fn Knight.untouchable(k: Knight) -> bool {
     k.safe > 0 || (k.act == .Rolling && k.age < ROLL_SAFE_STEPS)
 }
 
+fn Knight.lands(k: Knight) -> u32 { if k.heavy { HEAVY_LANDS } else { STRIKE_LANDS } }
+fn Knight.strike_steps(k: Knight) -> u32 { if k.heavy { HEAVY_STEPS } else { STRIKE_STEPS } }
+fn Knight.can_afford(k: Knight, cost: f32) -> bool { k.stamina >= cost }
+fn Knight.spend(mut k: Knight, cost: f32) { k.stamina -= cost ; k.winded = STAMINA_DELAY }
+
+fn Knight.breathe(mut k: Knight) {
+    if k.act == .Rolling || (k.act == .Striking && k.heavy) { return }
+    if k.winded > 0 { k.winded -= 1 ; return }
+    k.stamina = (k.stamina + STAMINA_REFILL * kit.STEP).min(STAMINA_MAX)
+}
+
 fn knight_step(mut g: Play, i: kit.Input) {
     let k = g.knight
     let wish = kit.wish(i.axis(LEFT, RIGHT), i.axis(BACK, AHEAD), g.eye_yaw)
@@ -35,20 +50,29 @@ fn knight_step(mut g: Play, i: kit.Input) {
     if k.roll_rest > 0 { k.roll_rest -= 1 }
     if k.safe > 0 { k.safe -= 1 }
     k.age += 1
+    k.breathe()
 
     // A roll may cut a strike short once the blade has landed.
-    let can_roll = k.roll_rest == 0 && (k.act == .Free || (k.act == .Striking && k.age > STRIKE_LANDS))
+    let can_roll = k.roll_rest == 0 && (k.act == .Free || (k.act == .Striking && k.age > k.lands()))
+    let heavy = i.pressed(HEAVY)
     if i.pressed(ROLL) && can_roll {
-        k.begin(.Rolling)
-        k.way = wish.unit_or(kit.way_of(k.yaw, 0.0))
-        k.yaw = kit.yaw_of(k.way)
-        g.show.rolled = g.show.clock
-    } else if i.pressed(STRIKE) && k.act == .Free {
-        k.begin(.Striking)
-        k.swings += 1
-        // Near the golem the blade finds it by itself; elsewhere it goes where the knight looks.
-        if to_golem.length() < STRIKE_REACH * 2.0 { k.yaw = kit.yaw_of(to_golem) } else if wish.length() > 0.1 { k.yaw = kit.yaw_of(wish) }
-        g.show.swung = g.show.clock
+        if k.can_afford(ROLL_COST) {
+            k.spend(ROLL_COST)
+            k.begin(.Rolling)
+            k.way = wish.unit_or(kit.way_of(k.yaw, 0.0))
+            k.yaw = kit.yaw_of(k.way)
+            g.show.rolled = g.show.clock
+        } else { g.show.tired = g.show.clock }
+    } else if (heavy || i.pressed(STRIKE)) && k.act == .Free {
+        if heavy && !k.can_afford(HEAVY_COST) { g.show.tired = g.show.clock } else {
+            if heavy { k.spend(HEAVY_COST) }
+            k.begin(.Striking)
+            k.heavy = heavy
+            k.swings += 1
+            // Near the golem the blade finds it by itself; elsewhere it goes where the knight looks.
+            if to_golem.length() < STRIKE_REACH * 2.0 { k.yaw = kit.yaw_of(to_golem) } else if wish.length() > 0.1 { k.yaw = kit.yaw_of(wish) }
+            g.show.swung = g.show.clock
+        }
     }
 
     match k.act {
@@ -62,9 +86,11 @@ fn knight_step(mut g: Play, i: kit.Input) {
             if k.age >= ROLL_STEPS { k.begin(.Free) ; k.roll_rest = ROLL_REST }
         }
         .Striking => {
-            let lunge = if k.age <= STRIKE_LANDS { kit.way_of(k.yaw, 0.0).times(STRIKE_LUNGE) } else { wish.times(RUN_SPEED * STRIKE_WALK) }
+            let land = k.lands()
+            let lunging = k.age <= land && k.age + STRIKE_LANDS >= land
+            let lunge = if lunging { kit.way_of(k.yaw, 0.0).times(STRIKE_LUNGE) } else if k.heavy { kit.Vec3 {} } else { wish.times(RUN_SPEED * STRIKE_WALK) }
             k.velocity = k.velocity.towards(lunge, RUN_GRIP * kit.STEP)
-            if k.age >= STRIKE_STEPS { k.begin(.Free) }
+            if k.age >= k.strike_steps() { k.begin(.Free) }
         }
         .Hurt => {
             k.velocity = k.velocity.towards(kit.Vec3 {}, RUN_GRIP * 0.4 * kit.STEP)
@@ -77,7 +103,7 @@ fn knight_step(mut g: Play, i: kit.Input) {
     if off.length() < BODY_GAP { next = g.golem.at.plus(off.unit_or(kit.vec3(0.0, 0.0, 1.0)).times(BODY_GAP)) }
     k.at = inside_court(next, COURT_RADIUS)
     g.knight = k
-    if k.act == .Striking && k.age == STRIKE_LANDS { land_strike(mut g) }
+    if k.act == .Striking && k.age == k.lands() { land_strike(mut g) }
 }
 
 /// Only a golem that recovers can be wounded; at any other time the blade glances off.
@@ -92,14 +118,20 @@ fn land_strike(mut g: Play) {
         g.show.clank_at = spot
         return
     }
-    g.golem.health -= 1
+    let crystal = g.golem.behind(g.knight.at)
+    let base = if g.knight.heavy { HEAVY_DAMAGE } else { LIGHT_DAMAGE }
+    let damage = if crystal { base * CRYSTAL_FACTOR } else { base }
+    g.golem.health = if g.golem.health > damage { g.golem.health - damage } else { 0 }
     g.hits += 1
-    g.stop = HIT_STOP
+    g.stop = if g.knight.heavy || crystal { HIT_STOP * 2 } else { HIT_STOP }
     g.show.struck = g.show.clock
     g.show.struck_at = spot
+    if crystal { g.crits += 1 ; g.show.crit = g.show.clock }
     if g.golem.health == 0 { finish(mut g, .Won) ; return }
     if g.golem.phase == 1 && g.golem.health <= SECOND_PHASE_AT {
         g.golem.phase = 2
+        // The second phase always opens with a shockwave.
+        g.golem.blows = 0
         g.golem.enter(.Rage)
         g.show.raged = g.show.clock
         g.knight.velocity = off.unit_or(kit.AHEAD).times(-RAGE_PUSH)

@@ -13,6 +13,7 @@ fn decal(mut p: kit.Picture, n: u32, at: kit.Vec3, yaw: f32, radius: f32, color:
 fn danger(mut p: kit.Picture, g: Play) {
     let b = g.golem
     if g.state != .Playing { return }
+    if b.wave.live { shockwave(mut p, b.wave, if g.stop > 0 { 1.0f32 } else { p.between }) }
     if b.mood == .Windup {
         let k = ((b.age.to_f32() + p.between - 1.0) / TELEGRAPH_STEPS.to_f32()).clamp(0.0, 1.0)
         let r = b.radius()
@@ -31,6 +32,14 @@ fn danger(mut p: kit.Picture, g: Play) {
         let left = 1.0 - b.age.to_f32() / b.recover_steps().to_f32()
         p.ring(b.at.plus(kit.UP.times(0.08)), about_x(std.f32.PI * 0.5), STRIKE_REACH, 0.06, hue(OPENING), 0.4 + 0.6 * left)
     }
+}
+
+fn shockwave(mut p: kit.Picture, w: Wave, k: f32) {
+    let r = (w.radius - WAVE_SPEED * kit.STEP * (1.0 - k)).max(0.1)
+    let fade = 1.0 - soft(w.reach() * 0.6, w.reach(), r)
+    p.add(kit.Thing { shape: .Own(M_WAVE), at: w.from, size: v(r, 0.4 + 0.8 * fade, r), color: hue(EMBER), glow: RING_GLOW * fade, casts: false })
+    decal(mut p, M_RING, w.from, 0.0, r + 0.3, hue(DANGER), 1.2 * fade, 0.02)
+    p.ring(w.from.plus(kit.UP.times(0.45)), about_x(std.f32.PI * 0.5), r, 0.18, hue(AMBER), 2.2 * fade)
 }
 
 fn feedback(mut p: kit.Picture, g: Play) {
@@ -65,6 +74,12 @@ fn feedback(mut p: kit.Picture, g: Play) {
         p.burst(seed, "hit", at, hit, kit.Burst { count: 40, speed: 8.0, life: 0.6, size: 0.08, color: hue(AMBER), bright: 5.0 })
         p.burst(seed, "chips", at, hit, kit.Burst { look: .Smoke, count: 6, speed: 2.0, life: 0.6, size: 0.3, color: hue(BASALT_LIGHT), falls: 1.0 })
         if hit < 0.12 { p.sprite(kit.Sprite { look: .Dust, at, tail: at, size: 2.2, color: hue(FLASH), bright: 4.0, fade: 1.0 - hit / 0.12 }) }
+    }
+    let crit = s.age(s.crit, k)
+    if crit < 0.9 {
+        let at = s.struck_at.plus(kit.UP.times(0.8))
+        p.burst(g.seed + s.crit.to_u64(), "crit", at, crit, kit.Burst { count: 70, speed: 10.0, life: 0.9, size: 0.1, color: hue(CRYSTAL), bright: 4.0 })
+        if crit < 0.35 { p.ring(at, about_y(g.golem.yaw), 0.4 + crit * 6.0, 0.12, hue(CRYSTAL), 2.5 * (1.0 - crit / 0.35)) }
     }
     let clank = s.age(s.clanked, k)
     if clank < 0.4 { p.burst(g.seed + s.clanked.to_u64(), "clank", s.clank_at, clank, kit.Burst { count: 14, speed: 5.0, life: 0.35, size: 0.05, color: hue(STEEL), bright: 3.0 }) }

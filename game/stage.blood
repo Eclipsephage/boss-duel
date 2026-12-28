@@ -60,6 +60,8 @@ struct Stage {
     slam_kind: Attack = .Slam
     slam_aim: f32 = 0.0
     raged: u32 = 0
+    crit: u32 = 0
+    tired: u32 = 0
     /// 0 in the first phase, 1 in the second, gliding between.
     fury: f32 = 0.0
     /// The health bar's pale trail, which follows the real one slowly.
