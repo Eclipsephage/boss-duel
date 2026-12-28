@@ -38,10 +38,10 @@ The first click in the game window captures the mouse.
 
 You need Linux on x86-64, a Mac with Apple silicon, or Windows 10 or 11 on x86-64, plus Node 22 or newer, Git, and a browser with WebGPU such as a current Chrome or Edge.
 
-Clone the ORC BLOOD engine next to this project and install its tools once:
+Clone this fork of ORC BLOOD next to the game and install its tools once. Publishing copies the page files from that checkout, including gamepad support:
 
 ```sh
-git clone https://github.com/TheOrcDev/orc-blood ../orc-blood
+git clone https://github.com/Eclipsephage/orc-blood ../orc-blood
 node ../orc-blood/cli/orc.mjs doctor --install
 ```
 
@@ -51,11 +51,19 @@ Then start the game from this folder:
 node ../orc-blood/cli/orc.mjs open .
 ```
 
-To build a copy for a web host:
+## Publishing
+
+The live game is [https://dusk-warden-six.vercel.app](https://dusk-warden-six.vercel.app). Vercel serves the `publish/` folder from this repository. It does not compile the game.
+
+Build that folder from this directory:
 
 ```sh
 node ../orc-blood/cli/orc.mjs publish
 ```
+
+`orc publish` checks the game and writes the files a browser loads, including `pad.js` from the fork. Commit `publish/` together with the game change and push `main`. A push that leaves `publish/` unchanged leaves the live game unchanged.
+
+Vercel is set to Framework Preset Other, an empty Build Command, and Output Directory `publish`.
 
 ## Development
 
@@ -79,7 +87,8 @@ The game runs in fixed 1/60-second steps, and the golem follows a fixed attack p
 | `game/scene.blood`, `game/*_rig.blood`, `game/effects.blood` | Lighting, posing and effects |
 | `game/stage.blood` | Camera and animation state |
 | `game/words.blood`, `game/sounds.blood` | Screens, HUD and audio |
-| `plays/` | Recorded win, lose, restart and pause scripts |
+| `plays/` | Recorded win, lose, restart, pause and menu scripts |
+| `publish/` | The built game that Vercel serves |
 | `engine/` | The vendored ORC BLOOD engine |
 
 `AGENTS.md` has the rules for working on this project with a coding agent.
