@@ -1,3 +1,5 @@
 # Every file stays as it is, also with Git on Windows: orc check compares engine/ to the byte.
 * text=auto eol=lf
 /engine/** -text
+# The published game is what a web host serves. Keep every byte, including the wasm, music and font.
+/publish/** -text
