@@ -1,7 +1,7 @@
 # Credits of boss-duel
 
 ## Who made this game
-Dusk Warden, made in ORC BLOOD.
+Eclipsephage
 
 ## What is by others
 Nothing. Every model is sculpted in code in `game/`.
