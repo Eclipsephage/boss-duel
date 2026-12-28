@@ -6,7 +6,7 @@ wait 30
 tap pause
 expect paused = true
 expect ticks = 31
-hold ahead+strike 60
+hold strike 60
 expect ticks = 31
 expect knight.z = 6.5
 tap begin

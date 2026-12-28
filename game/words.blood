@@ -1,4 +1,4 @@
-/// The start screen, the fighting HUD, and the win and lose screens.
+/// The title sheets, the fighting HUD, the pause sheets, and the win and lose screens.
 namespace game
 
 const PANEL_X: f32 = 5.0
@@ -8,8 +8,8 @@ const TEXT_X: f32 = 10.0
 fn words(mut w: kit.Words, g: Play) {
     let t = g.show.clock.to_f32() * kit.STEP
     match g.state {
-        .Menu => title_screen(mut w, t)
-        .Playing => if g.paused { pause_screen(mut w, t) } else { battle_hud(mut w, g, t) }
+        .Menu => title_sheets(mut w, g, t)
+        .Playing => if g.paused { pause_sheets(mut w, g, t) } else { battle_hud(mut w, g, t) }
         .Won => end_screen(mut w, g, t, true)
         .Lost => end_screen(mut w, g, t, false)
     }
@@ -17,33 +17,92 @@ fn words(mut w: kit.Words, g: Play) {
 
 fn pulse(t: f32) -> f32 { 0.85 + 0.15 * (t * 3.0).sin() }
 
-fn title_screen(mut w: kit.Words, t: f32) {
+fn title_sheets(mut w: kit.Words, g: Play, t: f32) {
     let (ink, paper, gilt) = (hue(INK), hue(PARCHMENT), hue(GILT))
     w.box(.Left, PANEL_X, 0.0, PANEL_W, 92.0, 3.0, ink.faded(0.78))
     w.box(.Left, PANEL_X, 0.0, 1.0, 92.0, 0.5, gilt)
     w.text(.Left, TEXT_X, -37.0, 9.0, gilt, "DUSK")
     w.text(.Left, TEXT_X, -27.0, 9.0, gilt, "WARDEN")
     w.box(.Left, TEXT_X, -21.0, 54.0, 0.5, 0.2, gilt.faded(0.7))
-    w.text(.Left, TEXT_X, -16.0, 4.4, paper, "Break the basalt golem")
-    w.text(.Left, TEXT_X, -10.5, 4.4, paper, "across its two phases.")
-    w.text(.Left, TEXT_X, -4.5, 4.0, paper.faded(0.8), "Roll clear of red rings.")
-    w.text(.Left, TEXT_X, 0.5, 4.0, paper.faded(0.8), "Strike on blue runes.")
-    w.text(.Left, TEXT_X, 5.5, 4.0, hue(CRYSTAL), "Back crystal: double damage.")
-    w.text(.Left, TEXT_X, 12.5, 4.0, gilt, "WASD move   Mouse look")
-    w.text(.Left, TEXT_X, 17.5, 4.0, gilt, "Space roll  Click strike")
-    w.text(.Left, TEXT_X, 22.5, 4.0, gilt, "Right click heavy strike")
-    w.text(.Left, TEXT_X, 27.5, 4.0, gilt, "R restart  Esc/P menu")
-    w.text(.Left, TEXT_X, 37.0, 5.0, paper.faded(pulse(t)), "Press Enter to begin")
+    if g.sheet == .Help { help_lines(mut w, paper, gilt, false) }
+    else if g.sheet == .Settings { settings_lines(mut w, g, paper, gilt, false) }
+    else {
+        w.text(.Left, TEXT_X, -15.0, 4.4, paper, "Break the basalt golem")
+        w.text(.Left, TEXT_X, -9.5, 4.4, paper, "across its two phases.")
+        row(mut w, g.pick == 0, TEXT_X, 2.0, "Begin", gilt, paper, t)
+        row(mut w, g.pick == 1, TEXT_X, 9.0, "How to Play", gilt, paper, t)
+        row(mut w, g.pick == 2, TEXT_X, 16.0, "Settings", gilt, paper, t)
+        w.text(.Left, TEXT_X, 28.0, 4.0, paper.faded(0.75), "W S  move     Enter  choose")
+    }
 }
 
-fn pause_screen(mut w: kit.Words, t: f32) {
+fn pause_sheets(mut w: kit.Words, g: Play, t: f32) {
     let (ink, paper, gilt) = (hue(INK), hue(PARCHMENT), hue(GILT))
-    w.box(.Middle, 0.0, 0.0, 60.0, 46.0, 3.0, ink.faded(0.85))
-    w.text(.Middle, 0.0, -14.0, 8.0, gilt, "PAUSED")
-    w.box(.Middle, 0.0, -8.0, 44.0, 0.5, 0.2, gilt.faded(0.7))
-    w.text(.Middle, 0.0, -1.0, 4.6, paper.faded(pulse(t)), "Enter / Esc   Resume")
-    w.text(.Middle, 0.0, 6.0, 4.6, paper, "R   Restart")
-    w.text(.Middle, 0.0, 13.0, 4.6, hue(BLOOD_RED), "Q   Quit to title")
+    let tall = if reading(g.sheet) { 88.0 } else { 62.0 }
+    w.box(.Middle, 0.0, 0.0, 68.0, tall, 3.0, ink.faded(0.85))
+    w.text(.Middle, 0.0, -tall * 0.5 + 5.0, 7.0, gilt, if g.sheet == .PauseHelp { "HOW TO PLAY" } else if g.sheet == .PauseSettings { "SETTINGS" } else { "PAUSED" })
+    w.box(.Middle, 0.0, -tall * 0.5 + 14.0, 48.0, 0.5, 0.2, gilt.faded(0.7))
+    if g.sheet == .PauseHelp { help_lines(mut w, paper, gilt, true) }
+    else if g.sheet == .PauseSettings { settings_lines(mut w, g, paper, gilt, true) }
+    else {
+        row(mut w, g.pick == 0, 0.0, -8.0, "Resume", gilt, paper, t)
+        row(mut w, g.pick == 1, 0.0, -1.5, "How to Play", gilt, paper, t)
+        row(mut w, g.pick == 2, 0.0, 5.0, "Settings", gilt, paper, t)
+        row(mut w, g.pick == 3, 0.0, 11.5, "Restart", gilt, paper, t)
+        row(mut w, g.pick == 4, 0.0, 18.0, "Quit to title", gilt, hue(BLOOD_RED), t)
+    }
+}
+
+fn row(mut w: kit.Words, on: bool, x: f32, y: f32, label: str, gilt: kit.Color, paper: kit.Color, t: f32) {
+    let mark = if on { ">  $label" } else { label }
+    if x == 0.0 { w.text(.Middle, 0.0, y, 4.6, if on { gilt.faded(pulse(t)) } else { paper }, mark) }
+    else { w.text(.Left, x, y, 4.8, if on { gilt.faded(pulse(t)) } else { paper }, mark) }
+}
+
+fn help_lines(mut w: kit.Words, paper: kit.Color, gilt: kit.Color, middle: bool) {
+    let lines = [
+        "Read the red ring, then roll.",
+        "Strike only while runes are blue.",
+        "The back crystal deals double.",
+        "A roll costs 30 stamina.",
+        "A heavy strike costs 45.",
+        "Stamina returns after a pause.",
+        "Phase two chains two blows.",
+        "Roll through the low shockwave.",
+        "Win by emptying the health bar.",
+        "You fall when four pips are gone.",
+    ]
+    for n in 0..lines.len() {
+        let y = -14.0 + n.to_f32() * 4.4
+        if middle { w.text(.Middle, 0.0, y, 4.0, paper, lines[n]) }
+        else { w.text(.Left, TEXT_X, y + 2.0, 4.0, paper, lines[n]) }
+    }
+    if middle { w.text(.Middle, 0.0, 34.0, 4.0, gilt, "Enter or Esc   Back") }
+    else { w.text(.Left, TEXT_X, 37.0, 4.0, gilt, "Enter or Esc   Back") }
+}
+
+fn settings_lines(mut w: kit.Words, g: Play, paper: kit.Color, gilt: kit.Color, middle: bool) {
+    let pad = g.scheme == SCHEME_PAD
+    let scheme = if pad { "<   Gamepad   >" } else { "<   Keyboard   >" }
+    if middle {
+        w.text(.Middle, 0.0, -16.0, 4.6, if g.pick == 0 { gilt } else { paper }, scheme)
+    } else {
+        w.text(.Left, TEXT_X, -14.0, 4.6, if g.pick == 0 { gilt } else { paper }, scheme)
+    }
+    let lines = if pad {
+        ["Left stick / D-pad    Move", "Right stick    Look", "A    Roll", "X    Strike", "Y    Heavy strike", "Start    Begin and pause", "P or Esc    Pause"]
+    } else {
+        ["W A S D    Move", "Mouse    Look", "Space    Roll", "Left click    Strike", "Right click    Heavy strike", "Enter    Begin", "Esc or P    Pause"]
+    }
+    for n in 0..lines.len() {
+        let y = -8.0 + n.to_f32() * 4.5
+        if middle { w.text(.Middle, 0.0, y, 4.0, paper.faded(0.9), lines[n]) }
+        else { w.text(.Left, TEXT_X, y, 4.0, paper.faded(0.9), lines[n]) }
+    }
+    if middle { w.text(.Middle, 0.0, 28.0, 4.4, if g.pick == 1 { gilt } else { paper }, if g.pick == 1 { ">  Back" } else { "Back" }) }
+    else { w.text(.Left, TEXT_X, 28.0, 4.4, if g.pick == 1 { gilt } else { paper }, if g.pick == 1 { ">  Back" } else { "Back" }) }
+    if middle { w.text(.Middle, 0.0, 34.0, 4.0, gilt.faded(0.8), "Left Right  change list") }
+    else { w.text(.Left, TEXT_X, 34.0, 4.0, gilt.faded(0.8), "Left Right  change list") }
 }
 
 fn battle_hud(mut w: kit.Words, g: Play, t: f32) {

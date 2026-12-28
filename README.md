@@ -8,19 +8,21 @@ You play a cobalt knight fighting a towering basalt golem in a circular ruined a
 
 ## How to play
 
-| Input | Action |
-| --- | --- |
-| Enter | Begin the duel |
-| W A S D | Move |
-| Mouse | Orbit the camera |
-| Space | Dodge-roll (30 stamina) |
-| Left click | Light strike (1 damage) |
-| Right click | Heavy strike (3 damage, 45 stamina) |
-| R | Restart |
-| Esc or P | Open the pause menu |
-| M | Mute or unmute |
+The title screen has Begin, How to Play, and Settings. Settings lists either the keyboard or the gamepad. Both devices stay live.
 
-In the pause menu, Enter or Esc resumes, R restarts and Q quits to the title screen. While the mouse is captured, the browser uses the first Esc to release it, so press Esc again or use P.
+| Keyboard | Gamepad | Action |
+| --- | --- | --- |
+| Enter | Start | Begin, and choose a menu row |
+| W A S D | Left stick or D-pad | Move |
+| Mouse | Right stick | Orbit the camera |
+| Space | A | Dodge-roll (30 stamina) |
+| Left click | X | Light strike (1 damage) |
+| Right click | Y | Heavy strike (3 damage, 45 stamina) |
+| R | Pause menu, Restart | Restart |
+| Esc or P | Start | Open the pause menu |
+| M | | Mute or unmute |
+
+In the pause menu, W and S move the highlight, Enter chooses, and Esc goes back or resumes. While the mouse is captured, the browser uses the first Esc to release it, so press Esc again or use P.
 
 The first click in the game window captures the mouse.
 

@@ -1,0 +1,33 @@
+# The title opens How to Play and Settings, and Settings can show the pad list.
+seed 7
+expect state = menu
+expect sheet = title
+tap back
+tap begin
+expect sheet = help
+expect state = menu
+tap pause
+expect sheet = title
+tap back
+tap back
+tap begin
+expect sheet = settings
+expect scheme = keyboard
+tap right
+expect scheme = pad
+tap pause
+expect sheet = title
+expect scheme = pad
+tap begin
+expect state = playing
+tap pause
+expect paused = true
+expect sheet = pause
+tap back
+tap begin
+expect sheet = pause-help
+tap pause
+expect sheet = pause
+expect paused = true
+tap begin
+expect paused = false

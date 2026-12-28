@@ -1,0 +1,82 @@
+/// Title and pause sheets: Begin, How to Play, Settings, and the rows those sheets offer.
+/// Both keyboard and pad still reach the duel. Settings only chooses which list is shown.
+namespace game
+
+const SCHEME_KEYS: u32 = 0
+const SCHEME_PAD: u32 = 1
+const TITLE_ROWS: u32 = 3
+const PAUSE_ROWS: u32 = 5
+const SETTINGS_ROWS: u32 = 2
+
+/// What the rest of the step should do after the sheet has read this press.
+const ORDER_NONE: u32 = 0
+const ORDER_BEGIN: u32 = 1
+const ORDER_RESUME: u32 = 2
+const ORDER_RESTART: u32 = 3
+const ORDER_QUIT: u32 = 4
+
+@derive(Copy, Eq, Show)
+enum Sheet { Title, Help, Settings, Pause, PauseHelp, PauseSettings }
+
+fn sheet_name(s: Sheet) -> str {
+    match s {
+        .Title => "title"
+        .Help => "help"
+        .Settings => "settings"
+        .Pause => "pause"
+        .PauseHelp => "pause-help"
+        .PauseSettings => "pause-settings"
+    }
+}
+
+fn reading(s: Sheet) -> bool { s == .Help || s == .Settings || s == .PauseHelp || s == .PauseSettings }
+
+/// Enter, Start, Space and the pad's south button all choose the highlighted row.
+fn chose(i: kit.Input) -> bool { i.pressed(BEGIN) || i.pressed(ROLL) }
+
+fn open(mut g: Play, sheet: Sheet) {
+    g.sheet = sheet
+    g.pick = 0
+}
+
+/// Reads one press on a title or pause sheet. The fight itself is left alone.
+fn menu_step(mut g: Play, i: kit.Input) -> u32 {
+    if g.paused && i.pressed(RESTART) { return ORDER_RESTART }
+    if g.paused && i.pressed(QUIT) { return ORDER_QUIT }
+    // Start sends Enter and Escape together. Choose wins, so Start opens the highlighted row.
+    if reading(g.sheet) {
+        if i.pressed(PAUSE) && !chose(i) {
+            open(mut g, if g.paused { .Pause } else { .Title })
+            return ORDER_NONE
+        }
+        if g.sheet == .Settings || g.sheet == .PauseSettings { settings_step(mut g, i) }
+        else if chose(i) { open(mut g, if g.paused { .Pause } else { .Title }) }
+        return ORDER_NONE
+    }
+    if g.paused && i.pressed(PAUSE) && !chose(i) { return ORDER_RESUME }
+    let rows = if g.paused { PAUSE_ROWS } else { TITLE_ROWS }
+    if i.pressed(AHEAD) { g.pick = if g.pick == 0 { rows - 1 } else { g.pick - 1 } }
+    if i.pressed(BACK) { g.pick = if g.pick + 1 == rows { 0 } else { g.pick + 1 } }
+    if !chose(i) && !(g.state == .Menu && i.pressed(RESTART)) { return ORDER_NONE }
+    if g.state == .Menu && i.pressed(RESTART) { return ORDER_BEGIN }
+    if !g.paused {
+        if g.pick == 0 { return ORDER_BEGIN }
+        open(mut g, if g.pick == 1 { .Help } else { .Settings })
+        return ORDER_NONE
+    }
+    if g.pick == 0 { return ORDER_RESUME }
+    if g.pick == 1 { open(mut g, .PauseHelp) ; return ORDER_NONE }
+    if g.pick == 2 { open(mut g, .PauseSettings) ; return ORDER_NONE }
+    if g.pick == 3 { return ORDER_RESTART }
+    ORDER_QUIT
+}
+
+fn settings_step(mut g: Play, i: kit.Input) {
+    if i.pressed(AHEAD) { g.pick = if g.pick == 0 { SETTINGS_ROWS - 1 } else { g.pick - 1 } }
+    if i.pressed(BACK) { g.pick = if g.pick + 1 == SETTINGS_ROWS { 0 } else { g.pick + 1 } }
+    if g.pick == 0 && (i.pressed(LEFT) || i.pressed(RIGHT) || chose(i)) {
+        g.scheme = if g.scheme == SCHEME_KEYS { SCHEME_PAD } else { SCHEME_KEYS }
+    } else if g.pick == 1 && chose(i) {
+        open(mut g, if g.paused { .Pause } else { .Title })
+    }
+}

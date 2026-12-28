@@ -18,6 +18,12 @@ pub struct Play {
     crits: u32 = 0
     paused: bool = false
     held: u32 = 0
+    /// Which title or pause sheet is open.
+    sheet: Sheet = .Title
+    /// The highlighted row on that sheet.
+    pick: u32 = 0
+    /// Which control list Settings shows: keyboard or pad. Both devices still work.
+    scheme: u32 = SCHEME_KEYS
     /// The orbit of the camera, which also decides where W leads.
     eye_yaw: f32 = 0.0
     eye_tilt: f32 = -0.32
@@ -57,28 +63,29 @@ impl kit.Game for Play {
 
     fn step(mut g: Self, i: kit.Input, mut s: kit.Sound) {
         g.held = i.now.held
-        if g.paused {
-            if i.pressed(QUIT) {
-                let title = fresh(g.seed, g.detail)
-                title.held = i.now.held
-                title.show.take_over(g.show)
-                title.show.began = 0
-                g = title
-                look(mut g)
-                s.play(.Click, kit.How { loud: 0.7 })
-                heard(g, mut s)
-                return
-            }
-            if i.pressed(PAUSE) || i.pressed(BEGIN) {
+        if g.paused || g.state == .Menu {
+            let order = menu_step(mut g, i)
+            if order == ORDER_QUIT { g = title_of(g, i.now.held) }
+            else if order == ORDER_RESTART { g = duel_of(g, i.now.held) }
+            else if order == ORDER_RESUME {
                 g.paused = false
                 g.show.clock += 1
-                s.play(.Click, kit.How { loud: 0.6 })
-                heard(g, mut s)
-                return
+            } else if order == ORDER_BEGIN {
+                g.state = .Playing
+                g.paused = false
+                g.sheet = .Title
+                g.pick = 0
+                g.show.began = g.show.clock
             }
-            if !i.pressed(RESTART) { heard(g, mut s) ; return }
-        } else if g.state == .Playing && i.pressed(PAUSE) {
+            if order != ORDER_NONE { s.play(.Click, kit.How { loud: if order == ORDER_RESUME { 0.6 } else { 0.7 } }) }
+            look(mut g)
+            heard(g, mut s)
+            return
+        }
+        if g.state == .Playing && i.pressed(PAUSE) {
             g.paused = true
+            g.sheet = .Pause
+            g.pick = 0
             // Hold the picture still between steps.
             g.show.knight_was = g.show.knight
             g.show.golem_was = g.show.golem
@@ -88,25 +95,13 @@ impl kit.Game for Play {
             return
         }
         if i.pressed(RESTART) {
-            let next = fresh(g.seed, g.detail)
-            next.state = .Playing
-            next.held = i.now.held
-            next.show.take_over(g.show)
-            g = next
+            g = duel_of(g, i.now.held)
             look(mut g)
             s.play(.Click, kit.How { loud: 0.7 })
             heard(g, mut s)
             return
         }
-        if g.state == .Menu {
-            // The key that begins the duel is not also a roll or a strike.
-            let menu_keys = kit.holding([PAUSE, QUIT])
-            if i.now.held & ~menu_keys != 0 {
-                g.state = .Playing
-                g.show.began = g.show.clock
-                s.play(.Click, kit.How { loud: 0.7 })
-            }
-        } else if g.state == .Playing {
+        if g.state == .Playing {
             g.eye_yaw = kit.turn_between(0.0, g.eye_yaw - i.now.look_x)
             g.eye_tilt = (g.eye_tilt + i.now.look_y).clamp(EYE_LOWEST, EYE_HIGHEST)
             if g.stop > 0 { g.stop -= 1 } else { fight(mut g, i) }
@@ -137,11 +132,32 @@ impl kit.Game for Play {
         n.flag("paused", g.paused)
         n.count("ticks", g.ticks.to_i64())
         n.number("eye_yaw", g.eye_yaw)
+        n.word("sheet", sheet_name(g.sheet))
+        n.word("scheme", if g.scheme == SCHEME_PAD { "pad" } else { "keyboard" })
     }
 
     fn auto(g: Self) -> Option<kit.Moves> { .Some(kit.Moves { held: pilot(g) }) }
 
     fn draw(g: Self, mut p: kit.Picture) { paint(mut p, g) }
+}
+
+/// A fresh title, keeping the chosen control list and the picture already on screen.
+fn title_of(g: Play, held: u32) -> Play {
+    let title = fresh(g.seed, g.detail)
+    title.held = held
+    title.scheme = g.scheme
+    title.show.take_over(g.show)
+    title.show.began = 0
+    title
+}
+/// A fresh duel, with the same control list.
+fn duel_of(g: Play, held: u32) -> Play {
+    let next = fresh(g.seed, g.detail)
+    next.state = .Playing
+    next.held = held
+    next.scheme = g.scheme
+    next.show.take_over(g.show)
+    next
 }
 
 /// One step of the duel.
