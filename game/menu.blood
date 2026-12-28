@@ -33,6 +33,8 @@ fn reading(s: Sheet) -> bool { s == .Help || s == .Settings || s == .PauseHelp |
 
 /// Enter, Start, Space and the pad's south button all choose the highlighted row.
 fn chose(i: kit.Input) -> bool { i.pressed(BEGIN) || i.pressed(ROLL) }
+/// Esc, P, and the pad's east button leave a sheet, or resume from the pause menu.
+fn leaves(i: kit.Input) -> bool { i.pressed(PAUSE) || i.pressed(CANCEL) }
 
 fn open(mut g: Play, sheet: Sheet) {
     g.sheet = sheet
@@ -45,7 +47,7 @@ fn menu_step(mut g: Play, i: kit.Input) -> u32 {
     if g.paused && i.pressed(QUIT) { return ORDER_QUIT }
     // Start sends Enter and Escape together. Choose wins, so Start opens the highlighted row.
     if reading(g.sheet) {
-        if i.pressed(PAUSE) && !chose(i) {
+        if leaves(i) && !chose(i) {
             open(mut g, if g.paused { .Pause } else { .Title })
             return ORDER_NONE
         }
@@ -53,7 +55,7 @@ fn menu_step(mut g: Play, i: kit.Input) -> u32 {
         else if chose(i) { open(mut g, if g.paused { .Pause } else { .Title }) }
         return ORDER_NONE
     }
-    if g.paused && i.pressed(PAUSE) && !chose(i) { return ORDER_RESUME }
+    if g.paused && leaves(i) && !chose(i) { return ORDER_RESUME }
     let rows = if g.paused { PAUSE_ROWS } else { TITLE_ROWS }
     if i.pressed(AHEAD) { g.pick = if g.pick == 0 { rows - 1 } else { g.pick - 1 } }
     if i.pressed(BACK) { g.pick = if g.pick + 1 == rows { 0 } else { g.pick + 1 } }

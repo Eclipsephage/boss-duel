@@ -77,8 +77,8 @@ fn help_lines(mut w: kit.Words, paper: kit.Color, gilt: kit.Color, middle: bool)
         if middle { w.text(.Middle, 0.0, y, 4.0, paper, lines[n]) }
         else { w.text(.Left, TEXT_X, y + 2.0, 4.0, paper, lines[n]) }
     }
-    if middle { w.text(.Middle, 0.0, 34.0, 4.0, gilt, "Enter or Esc   Back") }
-    else { w.text(.Left, TEXT_X, 37.0, 4.0, gilt, "Enter or Esc   Back") }
+    if middle { w.text(.Middle, 0.0, 34.0, 4.0, gilt, "Esc or B   Back") }
+    else { w.text(.Left, TEXT_X, 37.0, 4.0, gilt, "Esc or B   Back") }
 }
 
 fn settings_lines(mut w: kit.Words, g: Play, paper: kit.Color, gilt: kit.Color, middle: bool) {
@@ -90,19 +90,19 @@ fn settings_lines(mut w: kit.Words, g: Play, paper: kit.Color, gilt: kit.Color, 
         w.text(.Left, TEXT_X, -14.0, 4.6, if g.pick == 0 { gilt } else { paper }, scheme)
     }
     let lines = if pad {
-        ["Left stick / D-pad    Move", "Right stick    Look", "A    Roll", "X    Strike", "Y    Heavy strike", "Start    Begin and pause", "P or Esc    Pause"]
+        ["Left stick / D-pad    Move", "Right stick    Look", "A    Roll", "X    Strike", "Y    Heavy strike", "Start    Begin and pause", "B    Back", "P or Esc    Pause"]
     } else {
-        ["W A S D    Move", "Mouse    Look", "Space    Roll", "Left click    Strike", "Right click    Heavy strike", "Enter    Begin", "Esc or P    Pause"]
+        ["W A S D    Move", "Mouse    Look", "Space    Roll", "Left click    Strike", "Right click    Heavy strike", "Enter    Begin", "Esc or P    Pause", "R    Restart"]
     }
     for n in 0..lines.len() {
         let y = -8.0 + n.to_f32() * 4.5
         if middle { w.text(.Middle, 0.0, y, 4.0, paper.faded(0.9), lines[n]) }
         else { w.text(.Left, TEXT_X, y, 4.0, paper.faded(0.9), lines[n]) }
     }
-    if middle { w.text(.Middle, 0.0, 28.0, 4.4, if g.pick == 1 { gilt } else { paper }, if g.pick == 1 { ">  Back" } else { "Back" }) }
-    else { w.text(.Left, TEXT_X, 28.0, 4.4, if g.pick == 1 { gilt } else { paper }, if g.pick == 1 { ">  Back" } else { "Back" }) }
-    if middle { w.text(.Middle, 0.0, 34.0, 4.0, gilt.faded(0.8), "Left Right  change list") }
-    else { w.text(.Left, TEXT_X, 34.0, 4.0, gilt.faded(0.8), "Left Right  change list") }
+    if middle { w.text(.Middle, 0.0, 30.0, 4.4, if g.pick == 1 { gilt } else { paper }, if g.pick == 1 { ">  Back" } else { "Back" }) }
+    else { w.text(.Left, TEXT_X, 31.0, 4.4, if g.pick == 1 { gilt } else { paper }, if g.pick == 1 { ">  Back" } else { "Back" }) }
+    if middle { w.text(.Middle, 0.0, 36.0, 4.0, gilt.faded(0.8), "Left Right  change list") }
+    else { w.text(.Left, TEXT_X, 37.0, 4.0, gilt.faded(0.8), "Left Right  change list") }
 }
 
 fn battle_hud(mut w: kit.Words, g: Play, t: f32) {

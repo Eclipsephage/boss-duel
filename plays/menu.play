@@ -6,7 +6,7 @@ tap back
 tap begin
 expect sheet = help
 expect state = menu
-tap pause
+tap cancel
 expect sheet = title
 tap back
 tap back
@@ -15,7 +15,7 @@ expect sheet = settings
 expect scheme = keyboard
 tap right
 expect scheme = pad
-tap pause
+tap cancel
 expect sheet = title
 expect scheme = pad
 tap begin
@@ -26,8 +26,8 @@ expect sheet = pause
 tap back
 tap begin
 expect sheet = pause-help
-tap pause
+tap cancel
 expect sheet = pause
 expect paused = true
-tap begin
+tap cancel
 expect paused = false

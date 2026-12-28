@@ -20,6 +20,7 @@ The title screen has Begin, How to Play, and Settings. Settings lists either the
 | Right click | Y | Heavy strike (3 damage, 45 stamina) |
 | R | Pause menu, Restart | Restart |
 | Esc or P | Start | Open the pause menu |
+| Esc | B | Back on a menu, and resume from pause |
 | M | | Mute or unmute |
 
 In the pause menu, W and S move the highlight, Enter chooses, and Esc goes back or resumes. While the mouse is captured, the browser uses the first Esc to release it, so press Esc again or use P.

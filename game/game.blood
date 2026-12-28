@@ -56,6 +56,7 @@ impl kit.Game for Play {
             // While the mouse is captured the browser keeps the first Escape for itself, so P opens the menu too.
             .action("pause", ["Escape", "KeyP"])
             .action("quit", ["KeyQ"])
+            .action("cancel", ["Pad1"])
     }
 
     fn meshes(level: u32) -> Vec<kit.Mesh> { all_meshes(level) }
